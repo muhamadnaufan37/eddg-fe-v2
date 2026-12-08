@@ -110,7 +110,7 @@ export default function CoordinatorGuide() {
               style={{ borderColor: "var(--garis)" }}
             >
               <p className="font-bold">
-                {spec.kode} — {spec.judul}
+                {spec.kode}: {spec.judul}
               </p>
               <p className="mt-1 text-xs" style={{ color: "var(--muted-brk)" }}>
                 {spec.deskripsi}

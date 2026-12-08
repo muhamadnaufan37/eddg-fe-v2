@@ -302,7 +302,7 @@ export default function CoordinatorCharity() {
                   placeholder="Pilih program yang disetujui"
                   options={programs.map((p) => ({
                     value: p.uuid,
-                    label: `${p.judul} — Saldo ${formatRupiah(p.wallet_balance_idr ?? p.terkumpul_idr)} (${p.status})`,
+                    label: `${p.judul} (Saldo ${formatRupiah(p.wallet_balance_idr ?? p.terkumpul_idr)}, ${p.status})`,
                   }))}
                 />
               </FieldWrapper>

@@ -21,7 +21,7 @@ const UpdateUsers = () => {
   const navigate = useNavigate();
 
   const validationSchema = () => {
-    let validation = Yup.object().shape({
+    const validation = Yup.object().shape({
       username: Yup.string()
         .max(255, "Username Max. 255 karakter")
         .matches(/^[^\s]+$/, "Username tidak boleh mengandung spasi")

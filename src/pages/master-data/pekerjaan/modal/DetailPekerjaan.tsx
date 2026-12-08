@@ -1,4 +1,3 @@
-import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/global";
 import { THEME_COLORS } from "@/config/theme";
@@ -8,23 +7,17 @@ import { formatDistanceToNow } from "date-fns";
 import { id } from "date-fns/locale";
 
 const DetailPekerjaan = () => {
-  const [showModal, setShowModal] = useState(false);
   const location = useLocation();
   const dataBalikan = location?.state;
   const navigate = useNavigate();
 
   const userData = dataBalikan?.detailData;
+  const showModal = !dataBalikan || !dataBalikan?.detailData?.id;
 
-  const formatDateString = (date: any) => {
+  const formatDateString = (date: string | number | Date | null | undefined) => {
     if (!date) return "-";
     return formatDistanceToNow(new Date(date), { addSuffix: true, locale: id });
   };
-
-  useEffect(() => {
-    if (!dataBalikan || !dataBalikan?.detailData?.id) {
-      setShowModal(true);
-    }
-  }, [dataBalikan]);
 
   if (!userData) {
     return null;

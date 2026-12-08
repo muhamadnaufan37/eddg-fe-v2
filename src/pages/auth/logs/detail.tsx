@@ -65,7 +65,9 @@ const LogDetailPage = () => {
     return map[type] || { text: type || "-", color: "gray" };
   };
 
-  document.title = BASE_TITLE + "Detail Logs";
+  useEffect(() => {
+    document.title = BASE_TITLE + "Detail Logs";
+  }, []);
 
   if (isLoading) {
     return (

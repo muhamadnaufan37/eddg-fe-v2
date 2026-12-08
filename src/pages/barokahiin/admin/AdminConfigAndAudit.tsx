@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   FileClock,
@@ -117,20 +117,23 @@ export default function AdminConfigAndAudit() {
     enabled: subTab === "audit",
   });
 
-  useEffect(() => {
-    if (configQuery.data) {
-      const c = configQuery.data as Record<string, unknown>;
-      setConfigText(JSON.stringify(c, null, 2));
-      if (c.hold_minutes !== undefined) setCfgHoldMinutes(String(c.hold_minutes));
-      if (c.fulfillment_sla_hours !== undefined) setCfgSlaHours(String(c.fulfillment_sla_hours));
-      if (c.auto_cancel_sla_hours !== undefined) setCfgAutoCancelHours(String(c.auto_cancel_sla_hours));
-      if (c.complaint_window_hours !== undefined) setCfgComplaintHours(String(c.complaint_window_hours));
-      if (c.min_item_price_idr !== undefined) setCfgMinPrice(String(c.min_item_price_idr));
-      if (c.packaging_fee_idr !== undefined) setCfgPackagingFee(String(c.packaging_fee_idr));
-      if (c.charity_item_max_pct !== undefined) setCfgCharityCapPct(String(c.charity_item_max_pct));
-      if (c.min_payout_idr !== undefined) setCfgMinPayout(String(c.min_payout_idr));
-    }
-  }, [configQuery.data]);
+  const [syncedConfig, setSyncedConfig] = useState<
+    Record<string, unknown> | undefined
+  >(undefined);
+
+  if (configQuery.data && configQuery.data !== syncedConfig) {
+    setSyncedConfig(configQuery.data);
+    const c = configQuery.data as Record<string, unknown>;
+    setConfigText(JSON.stringify(c, null, 2));
+    if (c.hold_minutes !== undefined) setCfgHoldMinutes(String(c.hold_minutes));
+    if (c.fulfillment_sla_hours !== undefined) setCfgSlaHours(String(c.fulfillment_sla_hours));
+    if (c.auto_cancel_sla_hours !== undefined) setCfgAutoCancelHours(String(c.auto_cancel_sla_hours));
+    if (c.complaint_window_hours !== undefined) setCfgComplaintHours(String(c.complaint_window_hours));
+    if (c.min_item_price_idr !== undefined) setCfgMinPrice(String(c.min_item_price_idr));
+    if (c.packaging_fee_idr !== undefined) setCfgPackagingFee(String(c.packaging_fee_idr));
+    if (c.charity_item_max_pct !== undefined) setCfgCharityCapPct(String(c.charity_item_max_pct));
+    if (c.min_payout_idr !== undefined) setCfgMinPayout(String(c.min_payout_idr));
+  }
 
   const totalPct = koorPct + kegPct + opsPct + jamPct + donPct;
 

@@ -25,7 +25,7 @@ const UpdateDaerah = () => {
   ];
 
   const validationSchema = () => {
-    let validation = Yup.object().shape({
+    const validation = Yup.object().shape({
       nama_daerah: Yup.string()
         .max(255, "Nama daerah Max. 255 karakter")
         .required("Nama daerah harus diisi"),

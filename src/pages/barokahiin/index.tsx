@@ -1,4 +1,10 @@
 import { useEffect, useState, type ComponentType } from "react";
+import { motion } from "framer-motion";
+import {
+  MotionPageTransition,
+  PopupBottomSheet,
+  SPRING_SNAPPY,
+} from "@/components/motion";
 import {
   BookOpen,
   ClipboardCheck,
@@ -216,6 +222,7 @@ export default function BarokahiinConsolePage() {
 
   const [coordTab, setCoordTab] = useState<CoordinatorTab>("dashboard");
   const [adminTab, setAdminTab] = useState<AdminTab>("dashboard");
+  const [prefillDonorUuid, setPrefillDonorUuid] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() =>
@@ -339,26 +346,32 @@ export default function BarokahiinConsolePage() {
                     const active = activeTabId === item.id;
                     return (
                       <li key={item.id}>
-                        <button
+                        <motion.button
                           type="button"
+                          whileTap={{ scale: 0.97 }}
                           aria-current={active ? "page" : undefined}
                           title={sidebarCollapsed ? item.label : undefined}
                           onClick={() => selectTab(item.id)}
-                          className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-2.5 text-sm font-semibold transition-colors ${
+                          className={`relative flex min-h-11 w-full items-center gap-3 rounded-lg px-2.5 text-sm font-semibold transition-colors ${
                             sidebarCollapsed ? "justify-center" : "text-left"
                           }`}
                           style={{
-                            backgroundColor: active
-                              ? "var(--indigo-muda)"
-                              : "transparent",
                             color: active ? "var(--indigo)" : "var(--tinta)",
                           }}
                         >
+                          {active && (
+                            <motion.span
+                              layoutId="brk-sidebar-active-pill"
+                              transition={SPRING_SNAPPY}
+                              className="absolute inset-0 -z-10 rounded-lg"
+                              style={{ backgroundColor: "var(--indigo-muda)" }}
+                            />
+                          )}
                           <Icon className="size-5 shrink-0" aria-hidden="true" />
                           {!sidebarCollapsed && (
                             <span className="truncate">{item.label}</span>
                           )}
-                        </button>
+                        </motion.button>
                       </li>
                     );
                   })}
@@ -484,88 +497,89 @@ export default function BarokahiinConsolePage() {
             </nav>
           </header>
 
-          {/* Active Page Content */}
+          {/* Active Page Content with Motion Transition */}
           <main className="mx-auto w-full max-w-310 flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-8">
-            {mode === "coordinator" ? (
-              <>
-                {coordTab === "dashboard" && (
-                  <CoordinatorDashboard onNavigate={setCoordTab} />
-                )}
-                {coordTab === "store" && <CoordinatorStore />}
-                {coordTab === "donors" && <CoordinatorDonors />}
-                {coordTab === "items" && (
-                  <CoordinatorItems onGoToStore={() => setCoordTab("store")} />
-                )}
-                {coordTab === "orders" && <CoordinatorOrders />}
-                {coordTab === "wallet" && <CoordinatorWallet />}
-                {coordTab === "charity" && <CoordinatorCharity />}
-                {coordTab === "guide" && <CoordinatorGuide />}
-                {coordTab === "security" && <Security2FAPanel />}
-              </>
-            ) : (
-              <>
-                {adminTab === "dashboard" && (
-                  <AdminDashboard onNavigate={setAdminTab} />
-                )}
-                {adminTab === "review" && <AdminReviewQueue />}
-                {adminTab === "coordinators" && <AdminCoordinatorsStores />}
-                {adminTab === "vouchers" && <AdminVouchers />}
-                {adminTab === "finance" && <AdminFinanceDisputes />}
-                {adminTab === "charity" && <AdminCharity />}
-                {adminTab === "master" && <AdminMasterData />}
-                {adminTab === "config" && <AdminConfigAndAudit />}
-                {adminTab === "security" && <Security2FAPanel />}
-              </>
-            )}
+            <MotionPageTransition transitionKey={`${mode}-${activeTabId}`}>
+              {mode === "coordinator" ? (
+                <>
+                  {coordTab === "dashboard" && (
+                    <CoordinatorDashboard onNavigate={setCoordTab} />
+                  )}
+                  {coordTab === "store" && <CoordinatorStore />}
+                  {coordTab === "donors" && (
+                    <CoordinatorDonors
+                      onStartAddItemForDonor={(donorUuid) => {
+                        setPrefillDonorUuid(donorUuid);
+                        setCoordTab("items");
+                      }}
+                    />
+                  )}
+                  {coordTab === "items" && (
+                    <CoordinatorItems
+                      onGoToStore={() => setCoordTab("store")}
+                      prefillDonorUuid={prefillDonorUuid}
+                      onClearPrefillDonor={() => setPrefillDonorUuid(null)}
+                    />
+                  )}
+                  {coordTab === "orders" && <CoordinatorOrders />}
+                  {coordTab === "wallet" && <CoordinatorWallet />}
+                  {coordTab === "charity" && <CoordinatorCharity />}
+                  {coordTab === "guide" && <CoordinatorGuide />}
+                  {coordTab === "security" && <Security2FAPanel />}
+                </>
+              ) : (
+                <>
+                  {adminTab === "dashboard" && (
+                    <AdminDashboard onNavigate={setAdminTab} />
+                  )}
+                  {adminTab === "review" && <AdminReviewQueue />}
+                  {adminTab === "coordinators" && <AdminCoordinatorsStores />}
+                  {adminTab === "vouchers" && <AdminVouchers />}
+                  {adminTab === "finance" && <AdminFinanceDisputes />}
+                  {adminTab === "charity" && <AdminCharity />}
+                  {adminTab === "master" && <AdminMasterData />}
+                  {adminTab === "config" && <AdminConfigAndAudit />}
+                  {adminTab === "security" && <Security2FAPanel />}
+                </>
+              )}
+            </MotionPageTransition>
           </main>
         </div>
       </div>
 
-      {/* Mobile Bottom Sheet for "Lainnya" */}
-      {mobileMoreOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu lainnya"
-          className="fixed inset-0 z-40 flex items-end bg-black/40 md:hidden"
-          onClick={() => setMobileMoreOpen(false)}
-        >
-          <div
-            className="brk-float brk-safe-bottom w-full rounded-t-4xl border-t p-4"
-            style={{
-              backgroundColor: "var(--putih)",
-              borderColor: "var(--garis)",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="mb-3 text-sm font-bold">Menu lainnya</p>
-            <div className="grid grid-cols-2 gap-2">
-              {extraMobileTabs.map((item) => {
-                const Icon = item.icon;
-                const active = activeTabId === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className="brk-btn justify-start text-sm"
-                    style={{
-                      backgroundColor: active
-                        ? "var(--indigo-muda)"
-                        : "var(--kertas)",
-                      color: active ? "var(--indigo)" : "var(--tinta)",
-                      borderColor: active ? "var(--indigo)" : "var(--garis)",
-                    }}
-                    onClick={() => selectTab(item.id)}
-                  >
-                    <Icon className="size-4" aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+      {/* Draggable Popup Bottom Sheet for "Lainnya" */}
+      <PopupBottomSheet
+        open={mobileMoreOpen}
+        onClose={() => setMobileMoreOpen(false)}
+        title="Menu Barokahiin lainnya"
+        description="Geser ke bawah untuk menutup."
+      >
+        <div className="grid grid-cols-2 gap-2">
+          {extraMobileTabs.map((item) => {
+            const Icon = item.icon;
+            const active = activeTabId === item.id;
+            return (
+              <motion.button
+                key={item.id}
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                className="brk-btn justify-start text-sm"
+                style={{
+                  backgroundColor: active
+                    ? "var(--indigo-muda)"
+                    : "var(--kertas)",
+                  color: active ? "var(--indigo)" : "var(--tinta)",
+                  borderColor: active ? "var(--indigo)" : "var(--garis)",
+                }}
+                onClick={() => selectTab(item.id)}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                <span>{item.label}</span>
+              </motion.button>
+            );
+          })}
         </div>
-      )}
+      </PopupBottomSheet>
 
       {/* Mobile Sticky Bottom Tab Bar (< 768px) */}
       <nav

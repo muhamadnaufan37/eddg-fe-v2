@@ -55,10 +55,72 @@ flowchart TD
     K --> L
 ```
 
-### 2.1 Dasbor, Profil Toko, & Alamat Toko
-- `GET /console/dashboard` — Ringkasan `coordinator`, `store`, `items_by_status`, `orders_to_fulfill`, dan `wallet`.
-- `GET /console/store`, `PATCH /console/store` — Kelola `nama`, `deskripsi`, `kebijakan_tambahan`, `jam_operasional`.
-- `POST /console/store/address/submit` — Ajukan alamat toko untuk verifikasi `V1–V8`:
+### 2.1 Onboarding Akun Koordinator Baru (Belum Punya Toko), Profil Toko, Jam Operasional, & Alamat Toko
+
+> **Akun Koordinator Baru (`role_id = 9`):**
+> Saat akun baru dengan `role_id = 9` (Operator Barokahiin) login via `POST /api/v1/login` dan pertama kali mengakses `/console/*`, backend **otomatis membuatkan profil Koordinator** (`status: "diajukan"`, `level: 1`) sehingga login & akses dasbor tidak lagi ditolak `403`. Namun, **koordinator belum bisa langsung menambah barang** sebelum profil toko, alamat toko terverifikasi, dan verifikasi koordinator selesai.
+
+- **`GET /console/dashboard`** — Mengembalikan `coordinator`, `store`, **`store_readiness`**, `items_by_status`, `orders_to_fulfill`, dan `wallet`.
+- **`GET /console/store`** — Mengembalikan `{ store, store_readiness }`:
+  ```json
+  {
+    "store": null,
+    "store_readiness": {
+      "has_store": false,
+      "can_create_items": false,
+      "missing_requirements": [
+        "STORE_NOT_CREATED",
+        "COORDINATOR_NOT_VERIFIED",
+        "COORDINATOR_REGION_MISSING"
+      ]
+    }
+  }
+  ```
+  - **Aturan UI Onboarding Toko**:
+    - Jika `store_readiness.can_create_items === false`, **nonaktifkan / arahkan tombol "Tambah Barang"** ke halaman **Lengkapi Profil & Alamat Toko**, lalu tampilkan checklist berdasarkan `missing_requirements[]`:
+      - `STORE_NOT_CREATED`: Buat profil toko terlebih dahulu via `PATCH /console/store`.
+      - `STORE_ADDRESS_MISSING`: Isi & ajukan alamat toko via `POST /console/store/address/submit`.
+      - `STORE_ADDRESS_NOT_VERIFIED`: Alamat toko sudah diajukan, menunggu verifikasi `V1–V8` oleh Admin.
+      - `STORE_NOT_ACTIVE`: Toko menunggu moderasi / belum berstatus `aktif`.
+      - `COORDINATOR_NOT_VERIFIED` / `COORDINATOR_REGION_MISSING`: Menunggu Admin memverifikasi akun Koordinator & menetapkan wilayah cakupan (`POST /admin/coordinators/{uuid}/verify`).
+    - Jika Frontend tetap memanggil `POST /console/items` saat syarat belum lengkap, backend menolak dengan **`422 STORE_NOT_READY`** beserta `error.fields.missing_requirements[]`.
+
+- **`PATCH /console/store`** — Buat (jika belum ada) atau perbarui profil toko (`nama`, `deskripsi`, `kebijakan_tambahan`, `jam_operasional`).
+  - **Jam Operasional Fleksibel (`jam_operasional`)**:
+    > **Catatan Penting:** `jam_operasional` bersifat **murni informasional** untuk ditampilkan kepada pembeli di Storefront dan **tidak memengaruhi / tidak memblokir transaksi pembelian maupun checkout**.
+    - **Opsi 1 — Buka Setiap Hari**:
+      ```json
+      {
+        "nama": "Toko Barokah Cimahi",
+        "deskripsi": "Kurasi barang layak pakai wilayah Cimahi",
+        "jam_operasional": {
+          "mode": "setiap_hari",
+          "jam_buka": "08:00",
+          "jam_tutup": "20:00",
+          "catatan": "Buka setiap hari termasuk akhir pekan"
+        }
+      }
+      ```
+    - **Opsi 2 — Buka Beberapa Hari Tertentu Saja**:
+      ```json
+      {
+        "nama": "Toko Barokah Cimahi",
+        "jam_operasional": {
+          "mode": "hari_tertentu",
+          "catatan": "Buka Selasa, Kamis, dan Sabtu",
+          "hari": {
+            "senin": { "buka": false },
+            "selasa": { "buka": true, "jam_buka": "09:00", "jam_tutup": "17:00" },
+            "rabu": { "buka": false },
+            "kamis": { "buka": true, "jam_buka": "09:00", "jam_tutup": "17:00" },
+            "jumat": { "buka": false },
+            "sabtu": { "buka": true, "jam_buka": "08:00", "jam_tutup": "15:00" },
+            "minggu": { "buka": false }
+          }
+        }
+      }
+      ```
+- **`POST /console/store/address/submit`** — Ajukan alamat toko untuk verifikasi `V1–V8`:
   ```json
   {
     "jalan_nomor": "Jl. A.H. Nasution No. 88",
@@ -88,6 +150,21 @@ flowchart TD
   ```
 - `POST /console/donors/{uuid}/consents` — **wajib catat keduanya** (`jenis: "jual"` dan `jenis: "publikasi_media"` + `bukti_ref`) sebelum barang bisa diajukan review.
 - `POST /console/donors/{uuid}/anonymize` — Anonimkan data pribadi donatur atas permintaan.
+
+### 2.2b Pengajuan Donasi Barang dari Storefront (Penjemputan & Input Detail)
+Pengajuan donasi barang dari menu **Donasi Barang** di Storefront berisi data ringkas (nama, HP, ringkasan barang, **1–3 foto awal barang `foto_urls[]`**, wilayah, alamat singkat) dan **otomatis diarahkan ke Koordinator aktif terdekat** pada wilayah tersebut. Detail lengkap barang (kategori, foto kurasi, grade, berat, harga, SOP) baru diisi oleh Koordinator **setelah barang dijemput**.
+
+1. **Daftar Pengajuan Donasi Barang di Wilayah Koordinator**:
+   - `GET /console/donation-requests?status=&per_page=20` *(menyertakan `foto_urls[]` agar koordinator bisa melihat kondisi awal barang sebelum penjemputan)*
+   - Enum `status`: `diajukan` | `dijadwalkan` | `diambil` | `selesai` | `dibatalkan`.
+2. **Tandai Barang Sudah Diambil (`pickup`)**:
+   - `POST /console/donation-requests/{uuid}/pickup`
+   - Body opsional: `{ "bukti_consent_ref": "PICKUP-DON-2026-0001", "catatan": "Sudah dijemput, kondisi layak jual" }`
+   - Respons otomatis membuatkan record **`Donor`** beserta **2 persetujuan wajib aktif (`jual` & `publikasi_media`)**, lalu mengembalikan **`data.donor_uuid`**.
+   - **Langkah UI berikutnya**: langsung arahkan Koordinator ke form **Tambah Barang** (`POST /console/items`) dengan `donor_uuid` terisi otomatis untuk menginput detail barang (kategori, foto, grade, berat, harga, SOP).
+3. **Perbarui Status / Catatan Pengajuan**:
+   - `PATCH /console/donation-requests/{uuid}` (`{ "status": "dijadwalkan|diambil|selesai|dibatalkan", "catatan": "..." }`).
+   - Tandai `status: "selesai"` setelah seluruh barang dari pengajuan tersebut selesai dicatat ke katalog.
 
 ### 2.3 Barang, Media, & Checklist SOP
 1. **Daftar Barang Koordinator (Filter & Paginasi)**: `GET /console/items`
@@ -247,4 +324,5 @@ flowchart TD
 | `409` | `VERSION_CONFLICT` | Barang telah diubah sesi lain — muat ulang data barang. |
 | `409` | `ACTIVE_ORDERS_EXIST` | Tahan ubah alamat toko sampai pesanan aktif selesai. |
 | `409` | `INVALID_TRANSITION` | Pastikan urutan status pesanan diikuti (`dibayar` → `disiapkan` → `dikirim` / `siap_diambil`). |
+| `422` | `STORE_NOT_READY` | Toko/alamat/koordinator belum lengkap. Baca `error.fields.missing_requirements[]` dan arahkan ke halaman Onboarding Profil & Alamat Toko. |
 | `422` | `ITEM_NOT_SUBMITTABLE` / `WILAYAH_REQUIRED` / `FORBIDDEN_CATEGORY` | Tampilkan pesan dari `error.message` pada form. |

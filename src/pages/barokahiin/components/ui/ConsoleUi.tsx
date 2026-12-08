@@ -38,6 +38,7 @@ import {
   getWilayahVillages,
   type ItemGrade,
   type PaginationMeta,
+  type StoreReadiness,
   type WilayahValue,
 } from "@/services/barokahiin";
 import { GRADE_GUIDELINES, formatRupiah } from "./utils";
@@ -588,6 +589,72 @@ export function InfoBanner({
         </div>
       </div>
       {action && <div className="shrink-0">{action}</div>}
+    </div>
+  );
+}
+
+const READINESS_LABELS: Record<string, string> = {
+  STORE_NOT_CREATED:
+    "Buat profil toko terlebih dahulu melalui formulir Profil Toko.",
+  STORE_ADDRESS_MISSING:
+    "Isi dan ajukan alamat toko (titik ambil) untuk verifikasi V1 sampai V8.",
+  STORE_ADDRESS_NOT_VERIFIED:
+    "Alamat toko sudah diajukan, menunggu verifikasi V1 sampai V8 oleh Admin.",
+  STORE_NOT_ACTIVE:
+    "Toko masih menunggu moderasi atau belum berstatus aktif.",
+  COORDINATOR_NOT_VERIFIED:
+    "Menunggu Admin memverifikasi akun Koordinator Anda.",
+  COORDINATOR_REGION_MISSING:
+    "Menunggu Admin menetapkan wilayah cakupan penugasan Koordinator Anda.",
+};
+
+export function StoreReadinessBanner({
+  readiness,
+  onGoToStore,
+}: {
+  readiness?: StoreReadiness | null;
+  onGoToStore?: () => void;
+}) {
+  if (!readiness || readiness.can_create_items) return null;
+  const reqs = readiness.missing_requirements ?? [];
+
+  return (
+    <div
+      className="rounded-xl border p-4"
+      style={{
+        backgroundColor: "var(--kunyit-muda)",
+        borderColor: "var(--kunyit)",
+        color: "var(--peringatan-teks)",
+      }}
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-sm font-bold">
+            <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+            <span>
+              {readiness.has_store
+                ? "Syarat operasional toko belum lengkap"
+                : "Lengkapi profil & alamat toko untuk mulai menambah barang"}
+            </span>
+          </p>
+          {reqs.length > 0 && (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-xs font-medium">
+              {reqs.map((code) => (
+                <li key={code}>{READINESS_LABELS[code] ?? code}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {onGoToStore && (
+          <button
+            type="button"
+            className="brk-btn brk-btn-primary shrink-0"
+            onClick={onGoToStore}
+          >
+            Lengkapi Profil & Alamat Toko
+          </button>
+        )}
+      </div>
     </div>
   );
 }

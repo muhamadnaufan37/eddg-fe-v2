@@ -1,4 +1,31 @@
-import type { AddressCheckCode, PaginatedList } from "@/services/barokahiin";
+import type {
+  AddressCheckCode,
+  CoordinatorStore,
+  PaginatedList,
+  StoreReadiness,
+} from "@/services/barokahiin";
+
+export function unwrapStorePayload(
+  raw:
+    | CoordinatorStore
+    | { store: CoordinatorStore | null; store_readiness?: StoreReadiness }
+    | null
+    | undefined,
+): { store: CoordinatorStore | null; readiness: StoreReadiness | null } {
+  if (!raw || typeof raw !== "object") {
+    return { store: null, readiness: null };
+  }
+  if ("store" in raw) {
+    return {
+      store: raw.store ?? null,
+      readiness: raw.store_readiness ?? null,
+    };
+  }
+  return {
+    store: raw as CoordinatorStore,
+    readiness: null,
+  };
+}
 
 export function formatRupiah(value?: number | null): string {
   if (value === null || value === undefined || !Number.isFinite(Number(value))) {

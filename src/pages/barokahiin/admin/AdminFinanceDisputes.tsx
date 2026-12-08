@@ -286,7 +286,7 @@ export default function AdminFinanceDisputes() {
                     >
                       {p.bank_name ? `${p.bank_name}, ` : ""}
                       {p.account_number_masked || "Rekening terverifikasi"}
-                      {p.account_holder ? ` a.n. ${p.account_holder}` : ""} —{" "}
+                      {p.account_holder ? ` a.n. ${p.account_holder}` : ""},{" "}
                       {formatDateId(p.created_at)}
                     </p>
                     {p.bukti_ref && (

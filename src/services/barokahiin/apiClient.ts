@@ -162,6 +162,8 @@ const CODE_HINTS: Record<string, string> = {
     "Wilayah wajib dipilih sesuai tingkat yang diminta (minimal kelurahan/desa untuk alamat).",
   INVALID_TRANSITION:
     "Urutan perubahan status pesanan tidak valid. Pastikan alur status diikuti (dibayar -> disiapkan -> dikirim / siap_diambil).",
+  STORE_NOT_READY:
+    "Toko, alamat terverifikasi, atau verifikasi koordinator belum lengkap. Lengkapi persyaratan di menu Toko saya terlebih dahulu.",
 };
 
 export function parseBarokahiinError(

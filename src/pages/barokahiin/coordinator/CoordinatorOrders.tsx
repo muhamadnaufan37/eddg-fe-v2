@@ -343,7 +343,7 @@ export default function CoordinatorOrders() {
                               </span>
                               {(rev.komentar || rev.teks) && (
                                 <span className="max-w-52 truncate font-normal">
-                                  — "{rev.komentar || rev.teks}"
+                                  : "{rev.komentar || rev.teks}"
                                 </span>
                               )}
                             </div>
@@ -773,7 +773,7 @@ export default function CoordinatorOrders() {
                     <StatusBadge value={detailOrder.status} />
                   </div>
                   <p className="mt-0.5 text-xs" style={{ color: "var(--muted-brk)" }}>
-                    Dibuat {formatDateId(detailOrder.created_at)} — Metode serah:{" "}
+                    Dibuat {formatDateId(detailOrder.created_at)}, Metode serah:{" "}
                     <strong>
                       {serahMode === "ambil" ? "Ambil di toko" : "Kirim kurir"}
                     </strong>
@@ -1010,7 +1010,7 @@ export default function CoordinatorOrders() {
                         >
                           <span className="font-semibold">
                             {t.label || (t.status ? t.status.replaceAll("_", " ") : "Status")}
-                            {t.keterangan ? ` — ${t.keterangan}` : ""}
+                            {t.keterangan ? `: ${t.keterangan}` : ""}
                           </span>
                           <span className="brk-num" style={{ color: "var(--muted-brk)" }}>
                             {formatDateId(t.timestamp || t.waktu || t.at)}

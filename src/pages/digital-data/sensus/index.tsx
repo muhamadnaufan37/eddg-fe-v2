@@ -664,7 +664,7 @@ const SensusPage = () => {
 
   const { isViewOnly } = usePermission();
 
-  // Row actions (menu 3 titik) — pengurus hanya bisa view
+  // Row actions (menu 3 titik): pengurus hanya bisa view
   const rowActions = isViewOnly
     ? [
         { label: "Detail", value: "detail" },

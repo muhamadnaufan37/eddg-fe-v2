@@ -18,7 +18,7 @@ const UpdatePekerjaan = () => {
   const navigate = useNavigate();
 
   const validationSchema = () => {
-    let validation = Yup.object().shape({
+    const validation = Yup.object().shape({
       nama_pekerjaan: Yup.string()
         .max(255, "Nama Pekerjaan Max. 255 karakter")
         .required("Nama Pekerjaan harus diisi"),

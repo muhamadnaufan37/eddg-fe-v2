@@ -11,17 +11,17 @@ interface FetchDataParams {
  * Determine endpoint and jenis_data based on role
  */
 const getEndpointDaerah = () => {
-  let endpoint = "/api/v1/daerah";
+  const endpoint = "/api/v1/daerah";
 
   return { endpoint };
 };
 const getEndpointDesa = () => {
-  let endpoint = "/api/v1/desa";
+  const endpoint = "/api/v1/desa";
 
   return { endpoint };
 };
 const getEndpointKelompok = () => {
-  let endpoint = "/api/v1/kelompok";
+  const endpoint = "/api/v1/kelompok";
 
   return { endpoint };
 };

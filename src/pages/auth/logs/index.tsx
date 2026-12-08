@@ -205,7 +205,9 @@ const LogsPage = () => {
     }
   };
 
-  document.title = BASE_TITLE + "Logs Users";
+  useEffect(() => {
+    document.title = BASE_TITLE + "Logs Users";
+  }, []);
 
   const customLogCardRender = (
     item: any,

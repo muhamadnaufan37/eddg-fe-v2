@@ -110,7 +110,7 @@ const initialPagination: ZiswafPagination = {
 
 function formatRupiah(amount?: number | null) {
   if (amount === null || amount === undefined || !Number.isFinite(Number(amount))) {
-    return "—";
+    return "-";
   }
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
@@ -120,9 +120,9 @@ function formatRupiah(amount?: number | null) {
 }
 
 function formatDate(value?: string | null) {
-  if (!value) return "—";
+  if (!value) return "-";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "-";
   return date.toLocaleString("id-ID", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -1598,7 +1598,7 @@ function DonationList({
                         <TableCell className="pl-4 font-medium">
                           {donation.user?.nama_lengkap ??
                             donation.user?.name ??
-                            "—"}
+                            "-"}
                         </TableCell>
                       )}
                       <TableCell className="capitalize">
@@ -1903,7 +1903,7 @@ function WithdrawalStatus({ status }: { status: string }) {
       variant="outline"
       className={cn("px-2.5 py-1 text-xs font-semibold capitalize", style)}
     >
-      {status || "—"}
+      {status || "-"}
     </Badge>
   );
 }

@@ -21,11 +21,11 @@ const DetailSensus = () => {
   const [balikanDataUsersSensus, setBalikanDataUsersSensus] = useState<any[]>(
     [],
   );
-  const [showModal, setShowModal] = useState(false);
   const [activeTab, setActiveTab] = useState(0);
   const location = useLocation();
   const dataBalikan = location?.state;
   const navigate = useNavigate();
+  const showModal = !dataBalikan || !dataBalikan?.detailData?.id;
 
   const initialValues = {
     id: dataBalikan?.detailData?.id,
@@ -81,12 +81,6 @@ const DetailSensus = () => {
   };
 
   const handleSubmit = async () => {};
-
-  useEffect(() => {
-    if (!dataBalikan || !dataBalikan?.detailData?.id) {
-      setShowModal(true);
-    }
-  }, [dataBalikan]);
 
   useEffect(() => {
     const loadData = async () => {

@@ -233,7 +233,7 @@ export default function AdminCharity() {
                           <span className="brk-num font-bold">
                             {formatRupiah(d.jumlah_idr)}
                           </span>{" "}
-                          — {d.keperluan} ({d.status})
+                          - {d.keperluan} ({d.status})
                         </div>
                         {d.status === "diajukan" && (
                           <button

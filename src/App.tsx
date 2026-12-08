@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import GlobalImagePreview from "@/components/global/GlobalImagePreview";
 import ScrollToTop from "@/components/global/ScrollToTop";
 import PrivacyAgreementGate from "./components/global/PrivacyAgreementGate";
+import { SmoothScrollProvider } from "@/components/motion";
 import useAuth from "./hooks/useAuth";
 
 function App() {
@@ -26,13 +27,15 @@ function App() {
     <Router>
       <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
         <QueryClientProvider client={queryClient}>
-          <Toaster />
-          <GlobalImagePreview />
-          <ScrollToTop />
-          <AuthContextProvider>
-            <PrivacyAgreementGate />
-            <AppRoutes />
-          </AuthContextProvider>
+          <SmoothScrollProvider>
+            <Toaster />
+            <GlobalImagePreview />
+            <ScrollToTop />
+            <AuthContextProvider>
+              <PrivacyAgreementGate />
+              <AppRoutes />
+            </AuthContextProvider>
+          </SmoothScrollProvider>
         </QueryClientProvider>
       </ThemeProvider>
     </Router>

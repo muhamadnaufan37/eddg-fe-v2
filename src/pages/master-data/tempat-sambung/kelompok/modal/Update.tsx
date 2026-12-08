@@ -25,7 +25,7 @@ const UpdateDesa = () => {
   ];
 
   const validationSchema = () => {
-    let validation = Yup.object().shape({
+    const validation = Yup.object().shape({
       nama_kelompok: Yup.string()
         .max(255, "Nama desa Max. 255 karakter")
         .required("Nama desa harus diisi"),

@@ -1,9 +1,13 @@
+import { useEffect } from "react";
+
 const PageNotFound = () => {
   const unLink = () => {
     window.location.href = "/";
   };
 
-  document.title = "Page not found";
+  useEffect(() => {
+    document.title = "Page not found";
+  }, []);
 
   return (
     <>

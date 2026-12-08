@@ -6,10 +6,12 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Truck,
   UserMinus,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import CoordinatorDonationRequests from "./CoordinatorDonationRequests";
 import {
   EMPTY_WILAYAH,
   addConsoleDonorConsent,
@@ -39,8 +41,13 @@ import {
   unwrapList,
 } from "../components/ui/utils";
 
-export default function CoordinatorDonors() {
+export default function CoordinatorDonors({
+  onStartAddItemForDonor,
+}: {
+  onStartAddItemForDonor?: (donorUuid: string) => void;
+}) {
   const queryClient = useQueryClient();
+  const [subTab, setSubTab] = useState<"donors" | "requests">("donors");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
@@ -134,13 +141,38 @@ export default function CoordinatorDonors() {
 
   return (
     <div className="space-y-5">
-      {duplicateWarning && (
-        <InfoBanner
-          tone="warning"
-          title="Peringatan potensi duplikat donatur"
-          message={duplicateWarning}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={`brk-btn ${subTab === "donors" ? "brk-btn-primary" : "brk-btn-secondary"}`}
+          onClick={() => setSubTab("donors")}
+        >
+          <Users className="size-4" aria-hidden="true" />
+          <span>Daftar Donatur</span>
+        </button>
+        <button
+          type="button"
+          className={`brk-btn ${subTab === "requests" ? "brk-btn-primary" : "brk-btn-secondary"}`}
+          onClick={() => setSubTab("requests")}
+        >
+          <Truck className="size-4" aria-hidden="true" />
+          <span>Pengajuan Donasi Storefront</span>
+        </button>
+      </div>
+
+      {subTab === "requests" ? (
+        <CoordinatorDonationRequests
+          onStartAddItemForDonor={onStartAddItemForDonor}
         />
-      )}
+      ) : (
+        <>
+          {duplicateWarning && (
+            <InfoBanner
+              tone="warning"
+              title="Peringatan potensi duplikat donatur"
+              message={duplicateWarning}
+            />
+          )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Add donor form */}
@@ -455,6 +487,8 @@ export default function CoordinatorDonors() {
         onCancel={() => setAnonTarget(null)}
         onConfirm={() => anonMut.mutate()}
       />
+        </>
+      )}
     </div>
   );
 }

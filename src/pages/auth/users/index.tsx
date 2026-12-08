@@ -637,7 +637,7 @@ const UsersPage = () => {
 
     if (
       String(dataLogin?.user?.role_id) ===
-        "219bc0dd-ec72-4618-b22d-5d5ff612dcaf" &&
+      "219bc0dd-ec72-4618-b22d-5d5ff612dcaf" &&
       String(item.uuid) !== String(dataLogin?.user?.uuid)
     ) {
       actions.push({ label: "Force Logout", value: "force_logout" });
@@ -695,11 +695,10 @@ const UsersPage = () => {
     return (
       <article
         key={item.uuid}
-        className={`relative h-full flex flex-col rounded-2xl border transition-all duration-300 bg-white dark:bg-gray-800 border-gray-100 hover:border-gray-200 hover:shadow-lg dark:border-gray-700 dark:hover:border-gray-600 ${
-          isSelected
+        className={`relative h-full flex flex-col rounded-2xl border transition-all duration-300 bg-white dark:bg-gray-800 border-gray-100 hover:border-gray-200 hover:shadow-lg dark:border-gray-700 dark:hover:border-gray-600 ${isSelected
             ? "border-blue-500 bg-blue-50/30 dark:border-blue-400 dark:bg-blue-900/20 shadow-md ring-1 ring-blue-500 dark:ring-blue-400"
             : ""
-        }`}
+          }`}
       >
         <div className="flex flex-col flex-grow p-4">
           <div className="flex items-start justify-between gap-3 pb-3">
@@ -842,40 +841,40 @@ const UsersPage = () => {
           isResettingDevice ||
           isUnbanning ||
           isForceLoggingOut) && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center z-[999] bg-white/70 dark:bg-gray-900/70 backdrop-blur-sm rounded-xl">
-            <svg
-              className="animate-spin h-6 w-6"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-              />
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-              />
-            </svg>
-            <p className={`mt-3 text-sm ${THEME_COLORS.text.secondary}`}>
-              {isLoadingDetail
-                ? "Memuat detail..."
-                : isResettingPassword
-                  ? "Mereset password..."
-                  : isResettingDevice
-                    ? "Mereset device..."
-                    : isUnbanning
-                      ? "Membuka blokir..."
-                      : "Memperbarui data..."}
-            </p>
-          </div>
-        )}
+            <div className="absolute inset-0 flex flex-col items-center justify-center z-[999] bg-white/70 dark:bg-gray-900/70 backdrop-blur-sm rounded-xl">
+              <svg
+                className="animate-spin h-6 w-6"
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+              >
+                <circle
+                  className="opacity-25"
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  strokeWidth="4"
+                />
+                <path
+                  className="opacity-75"
+                  fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+                />
+              </svg>
+              <p className={`mt-3 text-sm ${THEME_COLORS.text.secondary}`}>
+                {isLoadingDetail
+                  ? "Memuat detail..."
+                  : isResettingPassword
+                    ? "Mereset password..."
+                    : isResettingDevice
+                      ? "Mereset device..."
+                      : isUnbanning
+                        ? "Membuka blokir..."
+                        : "Memperbarui data..."}
+              </p>
+            </div>
+          )}
 
         <div className="flex flex-col gap-5 h-full">
           {/* Top Header */}
@@ -937,11 +936,10 @@ const UsersPage = () => {
               </div>
               <button
                 disabled={isRefetchingUsers}
-                className={`flex items-center justify-center gap-2 rounded-lg border p-2 text-sm font-medium transition-all ${
-                  hasActiveFilters
+                className={`flex items-center justify-center gap-2 rounded-lg border p-2 text-sm font-medium transition-all ${hasActiveFilters
                     ? "bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100 dark:bg-blue-900/30 dark:border-blue-800 dark:text-blue-400 dark:hover:bg-blue-900/50"
                     : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
-                }`}
+                  }`}
                 onClick={() => setOpenFilter(true)}
                 title="Filter Lanjutan"
               >

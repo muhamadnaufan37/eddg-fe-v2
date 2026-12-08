@@ -26,6 +26,7 @@ import {
   submitStoreAddress,
   updateConsoleStore,
   type BarokahiinMedia,
+  type FlexibleOperatingHours,
   type WilayahValue,
 } from "@/services/barokahiin";
 import {
@@ -38,6 +39,7 @@ import {
   LevelBadge,
   LoadingSkeleton,
   StatusBadge,
+  StoreReadinessBanner,
   WilayahCascader,
 } from "../components/ui/ConsoleUi";
 import { MediaUploadQueue } from "../components/ui/MediaUploadQueue";
@@ -45,6 +47,7 @@ import {
   ADDRESS_CHECKS_SPEC,
   formatDateId,
   normalizePhoneId,
+  unwrapStorePayload,
 } from "../components/ui/utils";
 
 const DAYS_OF_WEEK = [
@@ -78,13 +81,23 @@ function defaultSchedule(): ScheduleMap {
 }
 
 function parseOperatingHours(raw: unknown): {
+  mode: "setiap_hari" | "hari_tertentu";
+  dailyStart: string;
+  dailyEnd: string;
+  catatan: string;
   schedule: ScheduleMap;
   timezone: "WIB" | "WITA" | "WIT";
 } {
   const base = defaultSchedule();
+  let mode: "setiap_hari" | "hari_tertentu" = "setiap_hari";
+  let dailyStart = "08:00";
+  let dailyEnd = "20:00";
+  let catatan = "";
   let tz: "WIB" | "WITA" | "WIT" = "WIB";
 
-  if (!raw) return { schedule: base, timezone: tz };
+  if (!raw) {
+    return { mode, dailyStart, dailyEnd, catatan, schedule: base, timezone: tz };
+  }
 
   let obj: Record<string, unknown> | null = null;
   if (typeof raw === "string") {
@@ -94,8 +107,14 @@ function parseOperatingHours(raw: unknown): {
         obj = parsed as Record<string, unknown>;
       }
     } catch {
-      // Plain text fallback
-      return { schedule: base, timezone: tz };
+      return {
+        mode,
+        dailyStart,
+        dailyEnd,
+        catatan: raw,
+        schedule: base,
+        timezone: tz,
+      };
     }
   } else if (typeof raw === "object" && !Array.isArray(raw)) {
     obj = raw as Record<string, unknown>;
@@ -109,14 +128,36 @@ function parseOperatingHours(raw: unknown): {
     ) {
       tz = obj.timezone;
     }
+    if (typeof obj.catatan === "string") catatan = obj.catatan;
+
+    if (obj.mode === "setiap_hari") {
+      mode = "setiap_hari";
+      if (typeof obj.jam_buka === "string") dailyStart = obj.jam_buka;
+      if (typeof obj.jam_tutup === "string") dailyEnd = obj.jam_tutup;
+      return { mode, dailyStart, dailyEnd, catatan, schedule: base, timezone: tz };
+    }
+
+    const hariSource =
+      obj.hari && typeof obj.hari === "object"
+        ? (obj.hari as Record<string, unknown>)
+        : obj;
+
+    if (obj.mode === "hari_tertentu" || obj.hari) {
+      mode = "hari_tertentu";
+    }
+
+    let foundPerDay = false;
     for (const d of DAYS_OF_WEEK) {
-      const val = obj[d.key];
+      const val = hariSource[d.key];
       if (typeof val === "string") {
+        foundPerDay = true;
         const lower = val.toLowerCase();
         if (lower === "tutup" || lower === "closed" || lower === "-") {
           base[d.key] = { open: false, start: "09:00", end: "17:00" };
         } else {
-          const match = val.match(/(\d{1,2}[:.]\d{2})\s*[-–]\s*(\d{1,2}[:.]\d{2})/);
+          const match = val.match(
+            /(\d{1,2}[:.]\d{2})\s*[-–]\s*(\d{1,2}[:.]\d{2})/,
+          );
           if (match) {
             base[d.key] = {
               open: true,
@@ -126,42 +167,79 @@ function parseOperatingHours(raw: unknown): {
           }
         }
       } else if (val && typeof val === "object") {
+        foundPerDay = true;
         const v = val as Record<string, unknown>;
         base[d.key] = {
-          open: Boolean(v.open ?? v.buka ?? true),
-          start: String(v.start ?? v.jam_buka ?? "09:00"),
-          end: String(v.end ?? v.jam_tutup ?? "17:00"),
+          open: Boolean(v.buka ?? v.open ?? false),
+          start: String(v.jam_buka ?? v.start ?? "09:00"),
+          end: String(v.jam_tutup ?? v.end ?? "17:00"),
         };
       }
     }
-  }
-
-  return { schedule: base, timezone: tz };
-}
-
-function serializeOperatingHours(
-  schedule: ScheduleMap,
-  timezone: "WIB" | "WITA" | "WIT",
-): Record<string, string> {
-  const result: Record<string, string> = { timezone };
-  for (const d of DAYS_OF_WEEK) {
-    const item = schedule[d.key];
-    result[d.key] = item?.open ? `${item.start}-${item.end}` : "tutup";
-  }
-  return result;
-}
-
-function formatOperatingHoursSummary(
-  schedule: ScheduleMap,
-  timezone: "WIB" | "WITA" | "WIT",
-): string[] {
-  const lines: string[] = [];
-  for (const d of DAYS_OF_WEEK) {
-    const item = schedule[d.key];
-    if (item?.open) {
-      lines.push(`${d.label}: ${item.start} – ${item.end} ${timezone}`);
+    if (foundPerDay && obj.mode !== "setiap_hari") {
+      mode = "hari_tertentu";
     }
   }
+
+  return { mode, dailyStart, dailyEnd, catatan, schedule: base, timezone: tz };
+}
+
+function serializeOperatingHours(params: {
+  mode: "setiap_hari" | "hari_tertentu";
+  dailyStart: string;
+  dailyEnd: string;
+  catatan: string;
+  schedule: ScheduleMap;
+  timezone: "WIB" | "WITA" | "WIT";
+}): FlexibleOperatingHours {
+  if (params.mode === "setiap_hari") {
+    return {
+      mode: "setiap_hari",
+      jam_buka: params.dailyStart,
+      jam_tutup: params.dailyEnd,
+      catatan: params.catatan.trim() || undefined,
+      timezone: params.timezone,
+    };
+  }
+
+  const hari: NonNullable<FlexibleOperatingHours["hari"]> = {};
+  for (const d of DAYS_OF_WEEK) {
+    const item = params.schedule[d.key];
+    hari[d.key] = item?.open
+      ? { buka: true, jam_buka: item.start, jam_tutup: item.end }
+      : { buka: false };
+  }
+  return {
+    mode: "hari_tertentu",
+    catatan: params.catatan.trim() || undefined,
+    timezone: params.timezone,
+    hari,
+  };
+}
+
+function formatOperatingHoursSummary(params: {
+  mode: "setiap_hari" | "hari_tertentu";
+  dailyStart: string;
+  dailyEnd: string;
+  catatan: string;
+  schedule: ScheduleMap;
+  timezone: "WIB" | "WITA" | "WIT";
+}): string[] {
+  if (params.mode === "setiap_hari") {
+    const lines = [
+      `Buka setiap hari: ${params.dailyStart} - ${params.dailyEnd} ${params.timezone}`,
+    ];
+    if (params.catatan.trim()) lines.push(params.catatan.trim());
+    return lines;
+  }
+  const lines: string[] = [];
+  for (const d of DAYS_OF_WEEK) {
+    const item = params.schedule[d.key];
+    if (item?.open) {
+      lines.push(`${d.label}: ${item.start} - ${item.end} ${params.timezone}`);
+    }
+  }
+  if (params.catatan.trim()) lines.push(params.catatan.trim());
   return lines.length > 0 ? lines : ["Belum ada hari buka yang dipilih"];
 }
 
@@ -178,17 +256,18 @@ export default function CoordinatorStore() {
     queryFn: getConsoleStoreScore,
   });
 
-  const rawStoreData = storeQuery.data as
-    | (typeof storeQuery.data & {
-        store?: typeof storeQuery.data;
-      })
-    | undefined;
-  const store = rawStoreData?.store ?? rawStoreData;
+  const { store, readiness } = unwrapStorePayload(storeQuery.data);
 
   // Profile form state
   const [nama, setNama] = useState("");
   const [deskripsi, setDeskripsi] = useState("");
   const [kebijakan, setKebijakan] = useState("");
+  const [hoursMode, setHoursMode] = useState<"setiap_hari" | "hari_tertentu">(
+    "setiap_hari",
+  );
+  const [dailyStart, setDailyStart] = useState("08:00");
+  const [dailyEnd, setDailyEnd] = useState("20:00");
+  const [hoursNote, setHoursNote] = useState("");
   const [schedule, setSchedule] = useState<ScheduleMap>(defaultSchedule);
   const [timezone, setTimezone] = useState<"WIB" | "WITA" | "WIT">("WIB");
 
@@ -218,13 +297,19 @@ export default function CoordinatorStore() {
   const [pauseOpen, setPauseOpen] = useState(false);
   const [pauseDays, setPauseDays] = useState("7");
 
-  useEffect(() => {
-    if (!store) return;
+  const [syncedStore, setSyncedStore] = useState<typeof store>(undefined);
+
+  if (store && store !== syncedStore) {
+    setSyncedStore(store);
     setNama(store.nama ?? "");
     setDeskripsi(store.deskripsi ?? "");
     setKebijakan(store.kebijakan_tambahan ?? "");
 
     const parsedHours = parseOperatingHours(store.jam_operasional);
+    setHoursMode(parsedHours.mode);
+    setDailyStart(parsedHours.dailyStart);
+    setDailyEnd(parsedHours.dailyEnd);
+    setHoursNote(parsedHours.catatan);
     setSchedule(parsedHours.schedule);
     setTimezone(parsedHours.timezone);
 
@@ -248,7 +333,7 @@ export default function CoordinatorStore() {
       setBuktiRef(addr.bukti_ref ?? "");
       setKontakToko(addr.kontak_toko ?? "");
     }
-  }, [store]);
+  }
 
   useEffect(() => {
     if (!addressModalOpen) return;
@@ -259,7 +344,10 @@ export default function CoordinatorStore() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [addressModalOpen]);
 
-  const openDaysCount = DAYS_OF_WEEK.filter((d) => schedule[d.key]?.open).length;
+  const openDaysCount =
+    hoursMode === "setiap_hari"
+      ? 7
+      : DAYS_OF_WEEK.filter((d) => schedule[d.key]?.open).length;
 
   const saveProfileMut = useMutation({
     mutationFn: () =>
@@ -267,10 +355,19 @@ export default function CoordinatorStore() {
         nama: nama.trim(),
         deskripsi: deskripsi.trim(),
         kebijakan_tambahan: kebijakan.trim(),
-        jam_operasional: serializeOperatingHours(schedule, timezone),
+        jam_operasional: serializeOperatingHours({
+          mode: hoursMode,
+          dailyStart,
+          dailyEnd,
+          catatan: hoursNote,
+          schedule,
+          timezone,
+        }),
       }),
     onSuccess: () => {
-      toast.success("Profil toko berhasil disimpan");
+      toast.success(
+        store ? "Profil toko berhasil disimpan" : "Profil toko berhasil dibuat",
+      );
       void queryClient.invalidateQueries({
         queryKey: ["barokahiin", "console"],
       });
@@ -351,23 +448,19 @@ export default function CoordinatorStore() {
       />
     );
   }
-  if (!store) return null;
-
   const latestAddress =
-    store.pending_address ||
-    store.active_address ||
-    rawStoreData?.pending_address ||
-    rawStoreData?.active_address ||
-    store.addresses?.[0] ||
-    rawStoreData?.addresses?.[0];
+    store?.pending_address ||
+    store?.active_address ||
+    store?.addresses?.[0] ||
+    null;
   const resolvedStoreUuid =
-    store.uuid ||
-    rawStoreData?.uuid ||
-    (store as unknown as Record<string, unknown>)?.store_uuid?.toString() ||
+    store?.uuid ||
+    (store as unknown as Record<string, unknown> | null)?.store_uuid?.toString() ||
     "";
   const resolvedAddressUuid = latestAddress?.uuid || "";
-  const isAddressVerified =
-    store.address_verified || store.active_address?.status === "terverifikasi";
+  const isAddressVerified = Boolean(
+    store?.address_verified || store?.active_address?.status === "terverifikasi",
+  );
   const checks = latestAddress?.checks ?? [];
 
   // Safe Score & Level parsing (never show undefined)
@@ -384,12 +477,12 @@ export default function CoordinatorStore() {
     scoreRawObj?.score ??
     scoreRawObj?.store_score ??
     scoreRawObj?.total_score ??
-    store.store_score;
+    store?.store_score;
   const hasValidScore =
     typeof numericScoreCandidate === "number" &&
     Number.isFinite(numericScoreCandidate);
   const resolvedLevel = Number(
-    scoreRawObj?.level ?? store.coordinator?.level ?? 1,
+    scoreRawObj?.level ?? store?.coordinator?.level ?? 1,
   );
   const scoreComponents =
     scoreRawObj?.components && typeof scoreRawObj.components === "object"
@@ -399,7 +492,7 @@ export default function CoordinatorStore() {
   const readinessItems = [
     {
       label: "Profil toko terisi (nama, deskripsi, jam operasional)",
-      done: Boolean(store.nama && store.deskripsi && openDaysCount >= 3),
+      done: Boolean(store?.nama && openDaysCount >= 1),
     },
     {
       label: "Alamat lengkap dan pin peta telah diajukan",
@@ -418,7 +511,14 @@ export default function CoordinatorStore() {
     },
   ];
 
-  const operatingSummaryLines = formatOperatingHoursSummary(schedule, timezone);
+  const operatingSummaryLines = formatOperatingHoursSummary({
+    mode: hoursMode,
+    dailyStart,
+    dailyEnd,
+    catatan: hoursNote,
+    schedule,
+    timezone,
+  });
 
   const handleSubmitAddress = (e: React.FormEvent) => {
     e.preventDefault();
@@ -453,15 +553,17 @@ export default function CoordinatorStore() {
 
   return (
     <div className="space-y-5">
+      <StoreReadinessBanner readiness={readiness} />
+
       {/* Readiness checklist */}
       <ConsolePanel
         icon={ShieldCheck}
         title="Kesiapan Toko Koordinator"
-        description="Toko tidak dapat mengajukan atau menerbitkan barang sebelum alamat berstatus Terverifikasi oleh Admin."
+        description="Toko tidak dapat mengajukan atau menerbitkan barang sebelum profil toko, alamat terverifikasi, dan verifikasi koordinator selesai."
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge value={store.status} />
-            {store.status === "dijeda" ? (
+            <StatusBadge value={store?.status ?? "belum_verifikasi"} />
+            {store && (store.status === "dijeda" ? (
               <button
                 type="button"
                 className="brk-btn brk-btn-daun"
@@ -480,7 +582,7 @@ export default function CoordinatorStore() {
                 <PauseCircle className="size-4" aria-hidden="true" />
                 <span>Jeda toko (cuti)</span>
               </button>
-            )}
+            ))}
           </div>
         }
       >
@@ -666,14 +768,14 @@ export default function CoordinatorStore() {
           className="lg:col-span-7"
           icon={Store}
           title="Profil Toko dan Jam Operasional"
-          description="Minimal buka 3 hari per pekan sesuai Pasal 9 Peraturan Koordinator."
+          description="Jam operasional bersifat informasional bagi pembeli di Storefront dan tidak memblokir transaksi maupun checkout."
         >
           <form
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              if (openDaysCount < 3) {
-                toast.error("Jam operasional minimal 3 hari buka per pekan.");
+              if (hoursMode === "hari_tertentu" && openDaysCount < 1) {
+                toast.error("Pilih minimal 1 hari buka untuk jadwal hari tertentu.");
                 return;
               }
               saveProfileMut.mutate();
@@ -708,18 +810,18 @@ export default function CoordinatorStore() {
               />
             </FieldWrapper>
 
-            {/* Structured Operating Hours Editor */}
-            <div className="space-y-2.5">
+            {/* Flexible Operating Hours Editor (setiap_hari vs hari_tertentu) */}
+            <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-semibold">
-                    Jam operasional ({openDaysCount} hari buka)
+                    Jam operasional ({hoursMode === "setiap_hari" ? "Setiap hari" : `${openDaysCount} hari buka`})
                   </p>
                   <p className="text-xs" style={{ color: "var(--muted-brk)" }}>
-                    Aktifkan hari buka dan atur jam pelayanan toko.
+                    Bersifat informasional bagi pembeli (tidak memblokir checkout).
                   </p>
                 </div>
-                <div className="w-32">
+                <div className="w-28">
                   <ConsoleSelect
                     value={timezone}
                     onChange={(v) =>
@@ -734,93 +836,152 @@ export default function CoordinatorStore() {
                 </div>
               </div>
 
-              <div className="space-y-2">
-                {DAYS_OF_WEEK.map((day) => {
-                  const dayVal = schedule[day.key] ?? {
-                    open: false,
-                    start: "09:00",
-                    end: "17:00",
-                  };
-                  return (
-                    <div
-                      key={day.key}
-                      className="flex flex-col gap-2 rounded-lg border p-2.5 sm:flex-row sm:items-center sm:justify-between"
-                      style={{
-                        backgroundColor: dayVal.open
-                          ? "var(--kertas)"
-                          : "transparent",
-                        borderColor: "var(--garis)",
-                      }}
-                    >
-                      <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm font-semibold">
-                        <input
-                          type="checkbox"
-                          checked={dayVal.open}
-                          onChange={(e) =>
-                            setSchedule((prev) => ({
-                              ...prev,
-                              [day.key]: {
-                                ...dayVal,
-                                open: e.target.checked,
-                              },
-                            }))
-                          }
-                          className="size-4"
-                        />
-                        <span className="w-16">{day.label}</span>
-                      </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHoursMode("setiap_hari")}
+                  className={`brk-btn text-xs sm:text-sm ${hoursMode === "setiap_hari" ? "brk-btn-primary" : "brk-btn-secondary"}`}
+                >
+                  Buka setiap hari
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHoursMode("hari_tertentu")}
+                  className={`brk-btn text-xs sm:text-sm ${hoursMode === "hari_tertentu" ? "brk-btn-primary" : "brk-btn-secondary"}`}
+                >
+                  Hari tertentu saja
+                </button>
+              </div>
 
-                      {dayVal.open ? (
-                        <div className="flex items-center gap-2">
+              {hoursMode === "setiap_hari" ? (
+                <div
+                  className="grid grid-cols-1 gap-3 rounded-xl border p-3.5 sm:grid-cols-2"
+                  style={{
+                    backgroundColor: "var(--kertas)",
+                    borderColor: "var(--garis)",
+                  }}
+                >
+                  <FieldWrapper id="hours-daily-start" label="Jam buka">
+                    <input
+                      id="hours-daily-start"
+                      type="time"
+                      className="brk-input brk-num"
+                      value={dailyStart}
+                      onChange={(e) => setDailyStart(e.target.value)}
+                    />
+                  </FieldWrapper>
+                  <FieldWrapper id="hours-daily-end" label="Jam tutup">
+                    <input
+                      id="hours-daily-end"
+                      type="time"
+                      className="brk-input brk-num"
+                      value={dailyEnd}
+                      onChange={(e) => setDailyEnd(e.target.value)}
+                    />
+                  </FieldWrapper>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {DAYS_OF_WEEK.map((day) => {
+                    const dayVal = schedule[day.key] ?? {
+                      open: false,
+                      start: "09:00",
+                      end: "17:00",
+                    };
+                    return (
+                      <div
+                        key={day.key}
+                        className="flex flex-col gap-2 rounded-lg border p-2.5 sm:flex-row sm:items-center sm:justify-between"
+                        style={{
+                          backgroundColor: dayVal.open
+                            ? "var(--kertas)"
+                            : "transparent",
+                          borderColor: "var(--garis)",
+                        }}
+                      >
+                        <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm font-semibold">
                           <input
-                            type="time"
-                            aria-label={`Jam buka ${day.label}`}
-                            className="brk-input brk-num min-h-9 w-30 px-2 py-1 text-sm"
-                            value={dayVal.start}
+                            type="checkbox"
+                            checked={dayVal.open}
                             onChange={(e) =>
                               setSchedule((prev) => ({
                                 ...prev,
                                 [day.key]: {
                                   ...dayVal,
-                                  start: e.target.value,
+                                  open: e.target.checked,
                                 },
                               }))
                             }
+                            className="size-4"
                           />
+                          <span className="w-16">{day.label}</span>
+                        </label>
+
+                        {dayVal.open ? (
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="time"
+                              aria-label={`Jam buka ${day.label}`}
+                              className="brk-input brk-num min-h-9 w-30 px-2 py-1 text-sm"
+                              value={dayVal.start}
+                              onChange={(e) =>
+                                setSchedule((prev) => ({
+                                  ...prev,
+                                  [day.key]: {
+                                    ...dayVal,
+                                    start: e.target.value,
+                                  },
+                                }))
+                              }
+                            />
+                            <span
+                              className="text-xs font-semibold"
+                              style={{ color: "var(--muted-brk)" }}
+                            >
+                              s/d
+                            </span>
+                            <input
+                              type="time"
+                              aria-label={`Jam tutup ${day.label}`}
+                              className="brk-input brk-num min-h-9 w-30 px-2 py-1 text-sm"
+                              value={dayVal.end}
+                              onChange={(e) =>
+                                setSchedule((prev) => ({
+                                  ...prev,
+                                  [day.key]: {
+                                    ...dayVal,
+                                    end: e.target.value,
+                                  },
+                                }))
+                              }
+                            />
+                          </div>
+                        ) : (
                           <span
-                            className="text-xs font-semibold"
+                            className="text-xs font-medium"
                             style={{ color: "var(--muted-brk)" }}
                           >
-                            s/d
+                            Tutup
                           </span>
-                          <input
-                            type="time"
-                            aria-label={`Jam tutup ${day.label}`}
-                            className="brk-input brk-num min-h-9 w-30 px-2 py-1 text-sm"
-                            value={dayVal.end}
-                            onChange={(e) =>
-                              setSchedule((prev) => ({
-                                ...prev,
-                                [day.key]: {
-                                  ...dayVal,
-                                  end: e.target.value,
-                                },
-                              }))
-                            }
-                          />
-                        </div>
-                      ) : (
-                        <span
-                          className="text-xs font-medium"
-                          style={{ color: "var(--muted-brk)" }}
-                        >
-                          Tutup
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <FieldWrapper
+                id="store-hours-note"
+                label="Catatan jam operasional (opsional)"
+              >
+                <input
+                  id="store-hours-note"
+                  className="brk-input"
+                  value={hoursNote}
+                  onChange={(e) => setHoursNote(e.target.value)}
+                  placeholder="Contoh: Buka setiap hari termasuk akhir pekan"
+                />
+              </FieldWrapper>
             </div>
 
             <FieldWrapper
@@ -870,7 +1031,7 @@ export default function CoordinatorStore() {
                     className="mt-0.5 text-sm"
                     style={{ color: "var(--muted-brk)" }}
                   >
-                    {store.region_name || "Wilayah penugasan"}
+                    {store?.region_name || "Wilayah penugasan"}
                   </p>
                 </div>
                 <LevelBadge level={resolvedLevel} />
@@ -900,7 +1061,7 @@ export default function CoordinatorStore() {
                 <p className="pt-1">
                   Rating:{" "}
                   <strong>
-                    {store.review_count && store.review_count >= 10
+                    {store?.review_count && store.review_count >= 10
                       ? `${store.rating ?? 0} (${store.review_count} ulasan)`
                       : "Toko baru"}
                   </strong>

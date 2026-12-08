@@ -14,18 +14,23 @@ import type {
   CharityProgram,
   ConsoleDashboardData,
   ConsoleDispute,
+  ConsoleDonationRequest,
   ConsoleDonor,
   ConsoleItem,
   ConsoleOrder,
   ConsoleWalletSummary,
   CoordinatorStore,
+  DonationRequestStatus,
+  FlexibleOperatingHours,
   ItemGrade,
   ItemJalur,
   ItemSopResponse,
   MediaOwnerType,
   PaginatedList,
   PayoutRecord,
+  PickupDonationRequestResponse,
   StoreAddress,
+  StoreReadiness,
   StoreScore,
   WalletLedgerEntry,
 } from "./types";
@@ -36,13 +41,19 @@ export const getConsoleDashboard = () =>
   getApiData<ConsoleDashboardData>(CONSOLE_BASE, "/dashboard");
 
 export const getConsoleStore = () =>
-  getApiData<CoordinatorStore>(CONSOLE_BASE, "/store");
+  getApiData<
+    | CoordinatorStore
+    | { store: CoordinatorStore | null; store_readiness?: StoreReadiness }
+  >(CONSOLE_BASE, "/store");
 
 export const updateConsoleStore = (payload: {
   nama?: string;
   deskripsi?: string;
   kebijakan_tambahan?: string;
-  jam_operasional?: string | Record<string, string>;
+  jam_operasional?:
+    | FlexibleOperatingHours
+    | string
+    | Record<string, unknown>;
 }) => patchApiData<CoordinatorStore>(CONSOLE_BASE, "/store", payload);
 
 export const submitStoreAddress = (payload: {
@@ -120,6 +131,37 @@ export const anonymizeConsoleDonor = (uuid: string) =>
   postApiData<ConsoleDonor>(
     CONSOLE_BASE,
     `/donors/${encodeURIComponent(uuid)}/anonymize`,
+  );
+
+// --- 2.2b Storefront Donation Requests (Pickup & Detail Input) ---
+
+export const getConsoleDonationRequests = (
+  params: { status?: string; page?: number; per_page?: number } = {},
+) =>
+  getApiData<PaginatedList<ConsoleDonationRequest> | ConsoleDonationRequest[]>(
+    CONSOLE_BASE,
+    "/donation-requests",
+    params,
+  );
+
+export const pickupConsoleDonationRequest = (
+  uuid: string,
+  payload: { bukti_consent_ref?: string; catatan?: string } = {},
+) =>
+  postApiData<PickupDonationRequestResponse>(
+    CONSOLE_BASE,
+    `/donation-requests/${encodeURIComponent(uuid)}/pickup`,
+    payload,
+  );
+
+export const updateConsoleDonationRequest = (
+  uuid: string,
+  payload: { status?: DonationRequestStatus; catatan?: string },
+) =>
+  patchApiData<ConsoleDonationRequest>(
+    CONSOLE_BASE,
+    `/donation-requests/${encodeURIComponent(uuid)}`,
+    payload,
   );
 
 // --- 2.3 Items, Media, & Dynamic SOP ---

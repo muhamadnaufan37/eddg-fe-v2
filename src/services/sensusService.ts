@@ -48,7 +48,7 @@ interface UserSensusResponse {
  * Determine endpoint and jenis_data based on role
  */
 const getEndpointByRole = () => {
-  let endpoint = "/api/v1/data_peserta";
+  const endpoint = "/api/v1/data_peserta";
 
   return { endpoint };
 };
@@ -91,7 +91,7 @@ export const fetchSensusData = async (params: FetchDataParams) => {
  * Fetch report data for PDF
  */
 export const fetchReportData = async (params: ReportParams) => {
-  let endpoint = "/api/v1/data_peserta/report";
+  const endpoint = "/api/v1/data_peserta/report";
 
   const body = {
     "filter[search]": params.filterInput,
@@ -115,7 +115,7 @@ export const fetchReportData = async (params: ReportParams) => {
  * Fetch statistik data
  */
 export const fetchStatistikData = async (params: ReportParams) => {
-  let endpoint = "/api/v1/data_peserta/dashboard";
+  const endpoint = "/api/v1/data_peserta/dashboard";
 
   const queryParams = {
     "filter[jenis_data]": params.resultJenisData,

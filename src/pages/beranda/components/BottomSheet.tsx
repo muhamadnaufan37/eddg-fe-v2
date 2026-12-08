@@ -9,16 +9,23 @@ interface Props {
 }
 
 const BottomSheet = ({ open, onClose, children }: Props) => {
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(open);
   const [isOpen, setIsOpen] = useState(false);
+  const [prevOpen, setPrevOpen] = useState(open);
 
-  useEffect(() => {
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (open) {
       setVisible(true);
-      setTimeout(() => setIsOpen(true), 10);
     } else {
       setIsOpen(false);
     }
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const id = window.setTimeout(() => setIsOpen(true), 10);
+    return () => window.clearTimeout(id);
   }, [open]);
 
   const handleTransitionEnd = () => {

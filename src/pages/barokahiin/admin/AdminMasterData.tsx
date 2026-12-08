@@ -551,7 +551,7 @@ export default function AdminMasterData() {
                       value: String(t.id),
                       label:
                         t.nama ||
-                        `${t.category_code || "UMUM"} — ${t.category_name || "Umum"} (v${t.versi ?? 1})`,
+                        `${t.category_code || "UMUM"} - ${t.category_name || "Umum"} (v${t.versi ?? 1})`,
                     }))}
                   />
                 </FieldWrapper>
@@ -693,7 +693,7 @@ export default function AdminMasterData() {
                     value: String(t.id),
                     label:
                       t.nama ||
-                      `${t.category_code || "UMUM"} — ${t.category_name || "Umum"} (${t.checks?.length ?? 0} butir)`,
+                      `${t.category_code || "UMUM"} - ${t.category_name || "Umum"} (${t.checks?.length ?? 0} butir)`,
                   }))}
                 />
 
@@ -825,7 +825,7 @@ export default function AdminMasterData() {
                     { value: "", label: "Global (semua kategori)" },
                     ...categories.map((c) => ({
                       value: String(c.id),
-                      label: `${c.kode} — ${c.nama}`,
+                      label: `${c.kode} - ${c.nama}`,
                     })),
                   ]}
                 />
@@ -909,7 +909,7 @@ export default function AdminMasterData() {
                         {pg.category_id === null
                           ? "Global (Semua Kategori)"
                           : pg.category_name || `Kategori #${pg.category_id}`}{" "}
-                        — Grade {pg.grade}
+                        (Grade {pg.grade})
                       </p>
                       <p
                         className="brk-num text-xs"

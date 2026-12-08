@@ -155,9 +155,6 @@ export default function AdminCoordinatorsStores() {
     onError: (err) => toast.error(parseBarokahiinError(err).message),
   });
 
-  console.log(verifyTarget);
-
-
   const rejectAddrMut = useMutation({
     mutationFn: (addressUuid: string) =>
       rejectStoreAddress(addressUuid, {
@@ -324,7 +321,7 @@ export default function AdminCoordinatorsStores() {
                             className="text-xs"
                             style={{ color: "var(--muted-brk)" }}
                           >
-                            {s.region_name || "Wilayah"} — Koordinator:{" "}
+                            {s.region_name || "Wilayah"}, Koordinator:{" "}
                             {s.coordinator?.nama || "-"}
                           </p>
                         </div>
@@ -401,7 +398,7 @@ export default function AdminCoordinatorsStores() {
                           Patokan dan kode pos
                         </dt>
                         <dd>
-                          {targetAddr.patokan} — Kode pos{" "}
+                          {targetAddr.patokan}, Kode pos{" "}
                           <span className="brk-num font-semibold">
                             {targetAddr.kode_pos}
                           </span>
@@ -500,7 +497,7 @@ export default function AdminCoordinatorsStores() {
                             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                               <div>
                                 <p className="text-sm font-bold">
-                                  {spec.kode} — {spec.judul}
+                                  {spec.kode}: {spec.judul}
                                 </p>
                                 <p
                                   className="text-xs"
@@ -848,7 +845,7 @@ export default function AdminCoordinatorsStores() {
                 }
                 options={(regenciesQuery.data ?? []).map((r) => ({
                   value: r.code,
-                  label: `${r.code} — ${r.name}`,
+                  label: `${r.code} - ${r.name}`,
                 }))}
               />
 

@@ -142,7 +142,9 @@ const PresensiListPage = () => {
     setSearch("");
   };
 
-  document.title = BASE_TITLE + "Detail Presensi";
+  useEffect(() => {
+    document.title = BASE_TITLE + "Detail Presensi";
+  }, []);
 
   return (
     <div className="relative md:h-full">

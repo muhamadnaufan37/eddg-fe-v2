@@ -120,7 +120,6 @@ const getKeteranganText = (keterangan: Presensi["keterangan"]) =>
   Component
 ----------------------------*/
 const PresensiDashboard: React.FC = () => {
-  const [showModal, setShowModal] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -133,6 +132,7 @@ const PresensiDashboard: React.FC = () => {
 
   const initialData = initialApiData || null;
   const kode_cari_data = initialData?.kode_cari_data || "";
+  const showModal = !kode_cari_data;
 
   // Generate year options (10 years back, current year, 1 year forward)
   const currentDate = new Date();
@@ -152,13 +152,11 @@ const PresensiDashboard: React.FC = () => {
   const [selectedYear, setSelectedYear] = useState<string>(
     initialData?.filter?.tahun || currentYear.toString(),
   );
-
-  // Ensure selectedYear is never empty
-  useEffect(() => {
-    if (!selectedYear || selectedYear.trim() === "") {
-      setSelectedYear(currentYear.toString());
-    }
-  }, [selectedYear, currentYear]);
+  const effectiveYear =
+    selectedYear && selectedYear.trim() !== ""
+      ? selectedYear
+      : currentYear.toString();
+  void effectiveYear;
 
   // UI state
   const [query, setQuery] = useState("");
@@ -269,12 +267,6 @@ const PresensiDashboard: React.FC = () => {
     }
     setPage(1);
   };
-
-  useEffect(() => {
-    if (!kode_cari_data) {
-      setShowModal(true);
-    }
-  }, [kode_cari_data]);
 
   // Handle filter change - refetch with new params
   const handleFilterChange = () => {
@@ -687,10 +679,10 @@ const PresensiDashboard: React.FC = () => {
                     <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
                       {log.presensi.waktu_presensi
                         ? formatDateId(log.presensi.waktu_presensi)
-                        : "—"}
+                        : "-"}
                     </td>
                     <td className="px-4 py-3 text-gray-600 dark:text-gray-400 text-xs">
-                      {getKeteranganText(log.presensi.keterangan) || "—"}
+                      {getKeteranganText(log.presensi.keterangan) || "-"}
                     </td>
                   </tr>
                 ))}

@@ -321,7 +321,7 @@ export default function AdminReviewQueue() {
                           >
                             <div className="flex items-start justify-between gap-2">
                               <span className="font-bold">
-                                {code} — {chk.pertanyaan}
+                                {code}: {chk.pertanyaan}
                               </span>
                               {ok ? (
                                 <CheckCircle2

@@ -18,7 +18,7 @@ const UpdateRoles = () => {
   const navigate = useNavigate();
 
   const validationSchema = () => {
-    let validation = Yup.object().shape({
+    const validation = Yup.object().shape({
       name: Yup.string()
         .max(255, "Nama Max. 255 karakter")
         .required("Nama harus diisi"),

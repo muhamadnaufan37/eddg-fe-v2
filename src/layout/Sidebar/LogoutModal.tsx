@@ -9,22 +9,26 @@ interface LogoutModalProps {
 
 const LogoutModal = ({ isOpen, onClose }: LogoutModalProps) => {
   const { logout } = useContext(AuthContext);
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useState(isOpen);
   const [isOpening, setIsOpening] = useState(false);
   const [keterangan, setKeterangan] = useState("");
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
 
-  useEffect(() => {
-    let timeout: number;
-
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setShow(true);
-      timeout = setTimeout(() => setIsOpening(true), 10);
     } else {
       setIsOpening(false);
-      timeout = setTimeout(() => setShow(false), 300);
     }
+  }
 
-    return () => clearTimeout(timeout);
+  useEffect(() => {
+    const timeout = isOpen
+      ? window.setTimeout(() => setIsOpening(true), 10)
+      : window.setTimeout(() => setShow(false), 300);
+
+    return () => window.clearTimeout(timeout);
   }, [isOpen]);
 
   if (!show) return null;

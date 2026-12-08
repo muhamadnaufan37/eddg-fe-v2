@@ -546,7 +546,7 @@ export default function AdminVouchers() {
                       ...ITEM_CATEGORIES_SEED.filter((c) => !c.forbidden).map(
                         (c) => ({
                           value: String(c.id),
-                          label: `${c.code} — ${c.nama}`,
+                          label: `${c.code} - ${c.nama}`,
                         }),
                       ),
                     ]}

@@ -60,6 +60,7 @@ import {
   Pager,
   RupiahInput,
   StatusBadge,
+  StoreReadinessBanner,
   WilayahCascader,
   type OrganisasiValue,
 } from "../components/ui/ConsoleUi";
@@ -72,6 +73,7 @@ import {
   formatDateId,
   formatRupiah,
   unwrapList,
+  unwrapStorePayload,
 } from "../components/ui/utils";
 
 const DRAFT_STORAGE_KEY = "barokahiin_console_item_draft_v05";
@@ -118,8 +120,12 @@ const emptyDraft: ItemDraftForm = {
 
 export default function CoordinatorItems({
   onGoToStore,
+  prefillDonorUuid,
+  onClearPrefillDonor,
 }: {
   onGoToStore: () => void;
+  prefillDonorUuid?: string | null;
+  onClearPrefillDonor?: () => void;
 }) {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState("");
@@ -301,10 +307,28 @@ export default function CoordinatorItems({
     status === "terbit" ||
     status === "ditarik";
 
-  const storeVerified =
-    storeQuery.data?.address_verified ||
-    storeQuery.data?.active_address?.status === "terverifikasi" ||
-    storeQuery.data?.status === "aktif";
+  const { store: unwrappedStore, readiness: storeReadiness } = unwrapStorePayload(
+    storeQuery.data,
+  );
+  const storeVerified = Boolean(
+    unwrappedStore?.address_verified ||
+      unwrappedStore?.active_address?.status === "terverifikasi" ||
+      unwrappedStore?.status === "aktif",
+  );
+  const canCreateItems = storeReadiness
+    ? storeReadiness.can_create_items
+    : storeVerified;
+
+  const [appliedPrefill, setAppliedPrefill] = useState<string | null>(null);
+  if (prefillDonorUuid && prefillDonorUuid !== appliedPrefill) {
+    setAppliedPrefill(prefillDonorUuid);
+    setEditingItem(null);
+    setVersionConflict(false);
+    setForm((prev) => ({ ...emptyDraft, ...prev, donor_uuid: prefillDonorUuid }));
+    setActiveStep(1);
+    setEditorMode("form");
+    onClearPrefillDonor?.();
+  }
 
   const selectedCategory = useMemo(
     () =>
@@ -720,7 +744,7 @@ export default function CoordinatorItems({
                   }
                   options={ITEM_CATEGORIES_SEED.map((c) => ({
                     value: String(c.id),
-                    label: `${c.code} — ${c.nama}`,
+                    label: `${c.code} - ${c.nama}`,
                   }))}
                 />
               </FieldWrapper>
@@ -1309,7 +1333,7 @@ export default function CoordinatorItems({
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                               <div className="min-w-0">
                                 <p className="text-sm font-bold">
-                                  {code} — {chk.pertanyaan}
+                                  {code}: {chk.pertanyaan}
                                 </p>
                                 {chk.catatan_reviewer && (
                                   <p
@@ -1579,7 +1603,12 @@ export default function CoordinatorItems({
 
   return (
     <div className="space-y-5">
-      {!storeVerified && (
+      {storeReadiness && !storeReadiness.can_create_items ? (
+        <StoreReadinessBanner
+          readiness={storeReadiness}
+          onGoToStore={onGoToStore}
+        />
+      ) : !storeVerified ? (
         <InfoBanner
           tone="warning"
           title="Pengajuan review terkunci sementara"
@@ -1594,7 +1623,7 @@ export default function CoordinatorItems({
             </button>
           }
         />
-      )}
+      ) : null}
 
       <ConsolePanel
         icon={Package}
@@ -1604,10 +1633,21 @@ export default function CoordinatorItems({
           <button
             type="button"
             className="brk-btn brk-btn-primary"
-            onClick={openNewItem}
+            onClick={() => {
+              if (!canCreateItems) {
+                toast.info(
+                  "Lengkapi profil dan alamat toko terlebih dahulu sebelum menambah barang.",
+                );
+                onGoToStore();
+                return;
+              }
+              openNewItem();
+            }}
           >
             <Plus className="size-4" aria-hidden="true" />
-            <span>Tambah barang</span>
+            <span>
+              {canCreateItems ? "Tambah barang" : "Lengkapi toko dulu"}
+            </span>
           </button>
         }
       >
@@ -1657,7 +1697,7 @@ export default function CoordinatorItems({
               { value: "", label: "Semua kategori" },
               ...ITEM_CATEGORIES_SEED.map((c) => ({
                 value: String(c.id),
-                label: `${c.code} — ${c.nama}`,
+                label: `${c.code} - ${c.nama}`,
               })),
             ]}
           />

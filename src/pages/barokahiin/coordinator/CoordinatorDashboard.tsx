@@ -25,6 +25,7 @@ import {
   LoadingSkeleton,
   SlaBadge,
   StatusBadge,
+  StoreReadinessBanner,
 } from "../components/ui/ConsoleUi";
 import {
   computeHoursRemaining,
@@ -85,10 +86,12 @@ export default function CoordinatorDashboard({
   }
   if (!data) return null;
 
+  const readiness = data.store_readiness ?? null;
   const addressVerified =
     data.store?.address_verified ||
     data.store?.address_status === "terverifikasi" ||
     data.store?.status === "aktif";
+  const canCreateItems = readiness ? readiness.can_create_items : Boolean(addressVerified);
 
   const statusEntries = Object.entries(data.items_by_status ?? {});
   const rawOrders = data.orders_to_fulfill;
@@ -118,7 +121,12 @@ export default function CoordinatorDashboard({
 
   return (
     <div className="space-y-5">
-      {!addressVerified && (
+      {readiness && !readiness.can_create_items ? (
+        <StoreReadinessBanner
+          readiness={readiness}
+          onGoToStore={() => onNavigate("store")}
+        />
+      ) : !addressVerified ? (
         <InfoBanner
           tone="warning"
           title="Alamat toko belum terverifikasi"
@@ -134,7 +142,7 @@ export default function CoordinatorDashboard({
             </button>
           }
         />
-      )}
+      ) : null}
 
       {data.store?.status === "dijeda" && (
         <InfoBanner
@@ -337,10 +345,12 @@ export default function CoordinatorDashboard({
             <button
               type="button"
               className="brk-btn brk-btn-primary"
-              onClick={() => onNavigate("items")}
+              onClick={() => onNavigate(canCreateItems ? "items" : "store")}
             >
               <Plus className="size-4" aria-hidden="true" />
-              <span>Tambah barang</span>
+              <span>
+                {canCreateItems ? "Tambah barang" : "Lengkapi toko dulu"}
+              </span>
             </button>
           }
         >
@@ -442,7 +452,7 @@ export default function CoordinatorDashboard({
               >
                 <div>
                   <p className="font-bold">
-                    {item.kode_barang} — {item.judul}
+                    {item.kode_barang}: {item.judul}
                   </p>
                   <p className="text-xs" style={{ color: "var(--peringatan-teks)" }}>
                     {item.alasan_tolak || "Buka halaman Barang untuk melihat catatan per butir SOP."}

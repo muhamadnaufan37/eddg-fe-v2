@@ -116,6 +116,37 @@ export interface StoreScore {
   warnings?: string[];
 }
 
+export type StoreReadinessRequirement =
+  | "STORE_NOT_CREATED"
+  | "STORE_ADDRESS_MISSING"
+  | "STORE_ADDRESS_NOT_VERIFIED"
+  | "STORE_NOT_ACTIVE"
+  | "COORDINATOR_NOT_VERIFIED"
+  | "COORDINATOR_REGION_MISSING"
+  | string;
+
+export interface StoreReadiness {
+  has_store: boolean;
+  can_create_items: boolean;
+  missing_requirements: StoreReadinessRequirement[];
+}
+
+export interface FlexibleOperatingHours {
+  mode: "setiap_hari" | "hari_tertentu";
+  jam_buka?: string;
+  jam_tutup?: string;
+  catatan?: string;
+  timezone?: "WIB" | "WITA" | "WIT";
+  hari?: Record<
+    string,
+    {
+      buka: boolean;
+      jam_buka?: string;
+      jam_tutup?: string;
+    }
+  >;
+}
+
 export interface CoordinatorStore {
   uuid: string;
   nama: string;
@@ -124,7 +155,11 @@ export interface CoordinatorStore {
   cover_url?: string | null;
   deskripsi?: string | null;
   kebijakan_tambahan?: string | null;
-  jam_operasional?: string | Record<string, string> | null;
+  jam_operasional?:
+    | FlexibleOperatingHours
+    | string
+    | Record<string, unknown>
+    | null;
   status: StoreStatus;
   moderation_status?: string | null;
   moderation_note?: string | null;
@@ -199,7 +234,8 @@ export interface ConsoleDashboardData {
     address_status?: StoreAddressStatus;
     store_score?: number | null;
     paused_until?: string | null;
-  };
+  } | null;
+  store_readiness?: StoreReadiness | null;
   items_by_status: Record<string, number>;
   orders_to_fulfill: ConsoleOrder[] | number | { items?: ConsoleOrder[]; count?: number };
   revision_items?: ConsoleItem[];
@@ -241,6 +277,42 @@ export interface ConsoleDonor {
     created_at?: string;
   }>;
   created_at?: string;
+}
+
+export type DonationRequestStatus =
+  | "diajukan"
+  | "dijadwalkan"
+  | "diambil"
+  | "selesai"
+  | "dibatalkan";
+
+export interface ConsoleDonationRequest {
+  uuid: string;
+  kode?: string | null;
+  status: DonationRequestStatus;
+  nama_donatur?: string | null;
+  nama?: string | null;
+  kontak?: string | null;
+  no_hp?: string | null;
+  ringkasan_barang?: string | null;
+  deskripsi_barang?: string | null;
+  foto_urls?: string[];
+  alamat_singkat?: string | null;
+  alamat?: string | null;
+  region_name?: string | null;
+  village_code?: string | null;
+  catatan?: string | null;
+  donor_uuid?: string | null;
+  jadwal_jemput?: string | null;
+  picked_up_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface PickupDonationRequestResponse {
+  donor_uuid?: string;
+  donor?: { uuid?: string; nama?: string } | null;
+  donation_request?: ConsoleDonationRequest | null;
 }
 
 // --- Media & Items & SOP ---
