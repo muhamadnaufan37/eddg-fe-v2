@@ -20,6 +20,7 @@ import {
 export type AdminTab =
   | "dashboard"
   | "review"
+  | "donation-requests"
   | "coordinators"
   | "vouchers"
   | "finance"

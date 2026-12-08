@@ -35,9 +35,11 @@ export type CoordinatorStatus =
   | "dalam_verifikasi"
   | "perlu_perbaikan"
   | "disetujui"
+  | "diverifikasi"
   | "aktif"
   | "dibatasi"
   | "ditangguhkan"
+  | "dicabut"
   | "ditolak";
 
 export type StoreStatus =
@@ -80,15 +82,20 @@ export interface StoreAddress {
   rt_rw: string;
   region_id: number | string;
   region_name?: string | null;
+  area_publik?: string | null;
+  region?: { id?: number | string; nama?: string | null } | null;
   kode_pos: string;
   patokan: string;
   lat: number | null;
   lng: number | null;
   jenis_tempat: "rumah" | "ruko" | "gudang";
   status_penguasaan: "milik" | "sewa" | "pinjam";
-  kontak_toko: string;
+  kontak_toko?: string | null;
   bukti_ref?: string | null;
+  bukti_alamat_ref?: string | null;
+  bukti_alamat?: string | null;
   foto_media_ids?: Array<number | string>;
+  foto_urls?: string[];
   media?: BarokahiinMedia[];
   checks?: StoreAddressCheck[];
   alasan_tolak?: string | null;
@@ -147,6 +154,39 @@ export interface FlexibleOperatingHours {
   >;
 }
 
+export interface CoordinatorStoreDetailAddress {
+  uuid: string;
+  status: StoreAddressStatus;
+  is_active?: boolean;
+  area_publik?: string | null;
+  jalan_nomor?: string | null;
+  rt_rw?: string | null;
+  kode_pos?: string | null;
+  patokan?: string | null;
+  kontak_toko?: string | null;
+  jenis_tempat?: "rumah" | "ruko" | "gudang" | string | null;
+  status_penguasaan?: "milik" | "sewa" | "pinjam" | string | null;
+  region?: { id?: number | string; nama?: string | null } | null;
+}
+
+export interface CoordinatorStoreDetail {
+  uuid: string;
+  nama: string;
+  slug?: string | null;
+  status: StoreStatus;
+  deskripsi?: string | null;
+  jam_operasional?:
+    | FlexibleOperatingHours
+    | string
+    | Record<string, unknown>
+    | null;
+  store_score?: number | null;
+  items_count?: number;
+  area_publik?: string | null;
+  alamat_status?: StoreAddressStatus | null;
+  alamat_terakhir?: CoordinatorStoreDetailAddress | null;
+}
+
 export interface CoordinatorStore {
   uuid: string;
   nama: string;
@@ -168,32 +208,75 @@ export interface CoordinatorStore {
   rating?: number | null;
   review_count?: number;
   region_name?: string | null;
+  wilayah_label?: string | null;
+  koordinator_nama?: string | null;
+  koordinator_email?: string | null;
+  koordinator_username?: string | null;
+  items_count?: number;
   active_items_count?: number;
   active_items_limit?: number;
   charity_items_count?: number;
   address_verified?: boolean;
   active_address?: StoreAddress | null;
   pending_address?: StoreAddress | null;
+  latest_address?: StoreAddress | null;
   addresses?: StoreAddress[];
   coordinator?: {
     uuid: string;
     nama?: string;
     level?: 1 | 2 | 3;
     status?: CoordinatorStatus;
+    user?: {
+      nama_lengkap?: string | null;
+      name?: string | null;
+      username?: string | null;
+      email?: string | null;
+    } | null;
+    regions?: Array<{ id: number | string; nama: string }>;
   } | null;
+}
+
+export interface CoordinatorActorInfo {
+  id?: number | string;
+  nama?: string | null;
+  username?: string | null;
+  email?: string | null;
+}
+
+export interface CoordinatorVerificationHistoryEntry {
+  id?: number | string;
+  aksi: string;
+  sebelum?: Record<string, unknown> | string | null;
+  sesudah?: Record<string, unknown> | string | null;
+  alasan?: string | null;
+  waktu?: string | null;
+  oleh?: CoordinatorActorInfo | null;
 }
 
 export interface CoordinatorSummary {
   uuid: string;
-  nama?: string;
-  email?: string;
-  kontak?: string;
+  nama?: string | null;
+  username?: string | null;
+  email?: string | null;
+  kontak?: string | null;
+  wilayah_label?: string | null;
   status: CoordinatorStatus;
   level: 1 | 2 | 3;
   is_primary?: boolean;
+  is_verified?: boolean;
+  can_verify?: boolean;
+  sanctions_count?: number;
   regions?: Array<{ id: number | string; nama: string }>;
   store?: CoordinatorStore | null;
+  store_detail?: CoordinatorStoreDetail | null;
+  user?: {
+    nama_lengkap?: string | null;
+    name?: string | null;
+    username?: string | null;
+    email?: string | null;
+  } | null;
   sanctions?: CoordinatorSanction[];
+  verification_history?: CoordinatorVerificationHistoryEntry[];
   created_at?: string;
 }
 
@@ -205,6 +288,7 @@ export interface CoordinatorSanction {
   mulai?: string;
   selesai?: string | null;
   created_at?: string;
+  oleh?: CoordinatorActorInfo | null;
 }
 
 export interface ConsoleWalletSummary {
@@ -289,6 +373,7 @@ export type DonationRequestStatus =
 export interface ConsoleDonationRequest {
   uuid: string;
   kode?: string | null;
+  kode_pengajuan?: string | null;
   status: DonationRequestStatus;
   nama_donatur?: string | null;
   nama?: string | null;
@@ -300,14 +385,41 @@ export interface ConsoleDonationRequest {
   alamat_singkat?: string | null;
   alamat?: string | null;
   region_name?: string | null;
+  region?: {
+    id?: number | string;
+    nama?: string | null;
+    name?: string | null;
+  } | null;
   village_code?: string | null;
   catatan?: string | null;
   donor_uuid?: string | null;
+  donor?: {
+    uuid?: string;
+    nama?: string | null;
+  } | null;
+  assigned_coordinator_id?: number | string | null;
+  assigned_coordinator?: {
+    uuid: string;
+    nama?: string | null;
+    status?: CoordinatorStatus | string;
+    level?: 1 | 2 | 3;
+    user?: {
+      nama_lengkap?: string | null;
+      name?: string | null;
+      email?: string | null;
+    } | null;
+    store?: {
+      uuid?: string;
+      nama?: string | null;
+    } | null;
+  } | null;
   jadwal_jemput?: string | null;
   picked_up_at?: string | null;
   created_at?: string;
   updated_at?: string;
 }
+
+export type AdminDonationRequest = ConsoleDonationRequest;
 
 export interface PickupDonationRequestResponse {
   donor_uuid?: string;

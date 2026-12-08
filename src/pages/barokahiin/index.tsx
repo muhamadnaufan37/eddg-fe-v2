@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   Store,
   Ticket,
+  Truck,
   Users,
   Wallet,
   Wifi,
@@ -43,6 +44,7 @@ import CoordinatorCharity from "./coordinator/CoordinatorCharity";
 import CoordinatorGuide from "./coordinator/CoordinatorGuide";
 
 import AdminDashboard, { type AdminTab } from "./admin/AdminDashboard";
+import AdminDonationRequests from "./admin/AdminDonationRequests";
 import AdminReviewQueue from "./admin/AdminReviewQueue";
 import AdminCoordinatorsStores from "./admin/AdminCoordinatorsStores";
 import AdminFinanceDisputes from "./admin/AdminFinanceDisputes";
@@ -154,6 +156,14 @@ const ADMIN_NAV: NavItem<AdminTab>[] = [
     group: "Pengawasan",
     subtitle: "Tinjau media bukti & hasil SOP berdampingan serta audit sampling.",
     icon: ClipboardCheck,
+  },
+  {
+    id: "donation-requests",
+    label: "Pengajuan Donasi",
+    shortLabel: "Donasi",
+    group: "Pengawasan",
+    subtitle: "Pantau pengajuan donasi barang lintas wilayah dan tugaskan koordinator.",
+    icon: Truck,
   },
   {
     id: "coordinators",
@@ -533,6 +543,7 @@ export default function BarokahiinConsolePage() {
                     <AdminDashboard onNavigate={setAdminTab} />
                   )}
                   {adminTab === "review" && <AdminReviewQueue />}
+                  {adminTab === "donation-requests" && <AdminDonationRequests />}
                   {adminTab === "coordinators" && <AdminCoordinatorsStores />}
                   {adminTab === "vouchers" && <AdminVouchers />}
                   {adminTab === "finance" && <AdminFinanceDisputes />}

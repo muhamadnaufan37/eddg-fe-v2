@@ -13,6 +13,7 @@ import type {
   AdminAuditLog,
   AdminCategory,
   AdminDashboardData,
+  AdminDonationRequest,
   AdminPriceGuideline,
   AdminShippingRate,
   AdminSopCheck,
@@ -25,6 +26,7 @@ import type {
   CoordinatorSanction,
   CoordinatorStore,
   CoordinatorSummary,
+  DonationRequestStatus,
   ItemGrade,
   LedgerReconciliation,
   PaginatedList,
@@ -49,6 +51,12 @@ export const getAdminCoordinators = (
     params,
   );
 
+export const getAdminCoordinatorDetail = (uuid: string) =>
+  getApiData<CoordinatorSummary>(
+    ADMIN_BASE,
+    `/coordinators/${encodeURIComponent(uuid)}`,
+  );
+
 export const verifyAdminCoordinator = (
   uuid: string,
   payload: {
@@ -63,6 +71,23 @@ export const verifyAdminCoordinator = (
   postApiData<CoordinatorSummary>(
     ADMIN_BASE,
     `/coordinators/${encodeURIComponent(uuid)}/verify`,
+    payload,
+  );
+
+export const updateAdminCoordinator = (
+  uuid: string,
+  payload: {
+    status?: string;
+    level?: 1 | 2 | 3;
+    regency_codes?: string[];
+    wilayah_codes?: string[];
+    region_ids?: Array<number | string>;
+    alasan?: string;
+  },
+) =>
+  patchApiData<CoordinatorSummary>(
+    ADMIN_BASE,
+    `/coordinators/${encodeURIComponent(uuid)}`,
     payload,
   );
 
@@ -174,6 +199,47 @@ export const submitAdminItemAudit = (
     ADMIN_BASE,
     `/items/${encodeURIComponent(uuid)}/audit`,
     payload,
+  );
+
+// --- 3.3b Admin Donation Requests (Cross-region monitoring & assignment) ---
+
+export const getAdminDonationRequests = (
+  params: {
+    status?: string;
+    unassigned?: boolean;
+    coordinator_uuid?: string;
+    q?: string;
+    page?: number;
+    per_page?: number;
+  } = {},
+) =>
+  getApiData<PaginatedList<AdminDonationRequest> | AdminDonationRequest[]>(
+    ADMIN_BASE,
+    "/donation-requests",
+    {
+      ...params,
+      unassigned: params.unassigned ? "true" : undefined,
+    },
+  );
+
+export const updateAdminDonationRequest = (
+  uuid: string,
+  payload: {
+    coordinator_uuid?: string | null;
+    status?: DonationRequestStatus;
+    catatan?: string;
+  },
+) =>
+  patchApiData<AdminDonationRequest>(
+    ADMIN_BASE,
+    `/donation-requests/${encodeURIComponent(uuid)}`,
+    payload,
+  );
+
+export const deleteAdminDonationRequest = (uuid: string) =>
+  deleteApiData<{ uuid: string; kode_pengajuan?: string | null }>(
+    ADMIN_BASE,
+    `/donation-requests/${encodeURIComponent(uuid)}`,
   );
 
 // --- 3.3 Vouchers, Disputes, Payouts, Ledger, Charity, & Config ---

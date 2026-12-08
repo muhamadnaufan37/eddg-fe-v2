@@ -297,7 +297,7 @@ export default function CoordinatorStore() {
   const [pauseOpen, setPauseOpen] = useState(false);
   const [pauseDays, setPauseDays] = useState("7");
 
-  const [syncedStore, setSyncedStore] = useState<typeof store>(undefined);
+  const [syncedStore, setSyncedStore] = useState<typeof store>(null);
 
   if (store && store !== syncedStore) {
     setSyncedStore(store);
@@ -522,6 +522,12 @@ export default function CoordinatorStore() {
 
   const handleSubmitAddress = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!store) {
+      setAddressError(
+        "Profil toko belum dibuat. Simpan profil toko terlebih dahulu sebelum mengajukan alamat.",
+      );
+      return;
+    }
     if (!wilayah.village_code) {
       setAddressError(
         "Wilayah alamat toko wajib dipilih sampai tingkat Kelurahan / Desa.",
@@ -529,9 +535,19 @@ export default function CoordinatorStore() {
       setAddrStep(1);
       return;
     }
-    if (!jalanNomor.trim() || !kodePos.trim() || !patokan.trim()) {
+    if (!jalanNomor.trim()) {
+      setAddressError("Nama jalan dan nomor wajib diisi.");
+      setAddrStep(1);
+      return;
+    }
+    if (kodePos.trim().length !== 5) {
+      setAddressError("Kode pos wajib tepat 5 karakter (contoh: 40131).");
+      setAddrStep(1);
+      return;
+    }
+    if (patokan.trim().length < 5) {
       setAddressError(
-        "Nama jalan dan nomor, kode pos, serta patokan wajib diisi lengkap.",
+        "Patokan wajib minimal 5 karakter (contoh: Dekat Masjid Al-Hidayah).",
       );
       setAddrStep(1);
       return;
@@ -541,6 +557,22 @@ export default function CoordinatorStore() {
       setAddrStep(1);
       return;
     }
+    const latNum = Number(lat);
+    const lngNum = Number(lng);
+    if (
+      !Number.isFinite(latNum) ||
+      latNum < -90 ||
+      latNum > 90 ||
+      !Number.isFinite(lngNum) ||
+      lngNum < -180 ||
+      lngNum > 180
+    ) {
+      setAddressError(
+        "Koordinat latitude (-90 s/d 90) dan longitude (-180 s/d 180) harus valid.",
+      );
+      setAddrStep(2);
+      return;
+    }
     if (!buktiRef.trim()) {
       setAddressError(
         "Bukti alamat wajib diisi (surat domisili, tagihan listrik/air, bukti sewa, atau izin pemilik/RT).",
@@ -548,6 +580,7 @@ export default function CoordinatorStore() {
       setAddrStep(3);
       return;
     }
+    setAddressError(null);
     submitAddressMut.mutate();
   };
 
@@ -626,7 +659,19 @@ export default function CoordinatorStore() {
             <button
               type="button"
               className="brk-btn brk-btn-primary"
+              disabled={!store}
+              title={
+                !store
+                  ? "Simpan profil toko terlebih dahulu sebelum mengajukan alamat"
+                  : undefined
+              }
               onClick={() => {
+                if (!store) {
+                  toast.error(
+                    "Simpan profil toko terlebih dahulu sebelum mengajukan alamat toko.",
+                  );
+                  return;
+                }
                 setAddressError(null);
                 setAddrStep(1);
                 setAddressModalOpen(true);
@@ -640,6 +685,16 @@ export default function CoordinatorStore() {
           </div>
         }
       >
+        {!store && (
+          <div className="mb-4">
+            <InfoBanner
+              tone="info"
+              title="Buat profil toko terlebih dahulu"
+              message="Isi dan simpan Profil Toko di bawah terlebih dahulu. Setelah profil toko tersimpan, tombol Ajukan Alamat Toko akan aktif."
+            />
+          </div>
+        )}
+
         {latestAddress?.status === "perlu_perbaikan" && (
           <div className="mb-4">
             <InfoBanner
@@ -1078,6 +1133,22 @@ export default function CoordinatorStore() {
           >
             {scoreQuery.isLoading ? (
               <LoadingSkeleton rows={2} />
+            ) : !store || scoreQuery.data === null ? (
+              <div
+                className="rounded-xl border p-3.5 text-xs"
+                style={{
+                  backgroundColor: "var(--kertas)",
+                  borderColor: "var(--garis)",
+                  color: "var(--muted-brk)",
+                }}
+              >
+                <p className="font-semibold" style={{ color: "var(--tinta)" }}>
+                  Toko belum dibuat
+                </p>
+                <p className="mt-1">
+                  Simpan profil toko terlebih dahulu. Skor Toko akan mulai dihitung otomatis setelah toko aktif dan menyelesaikan minimal 10 pesanan.
+                </p>
+              </div>
             ) : (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1216,6 +1287,7 @@ export default function CoordinatorStore() {
                       <input
                         id="addr-jalan"
                         className="brk-input"
+                        maxLength={255}
                         value={jalanNomor}
                         onChange={(e) => setJalanNomor(e.target.value)}
                         placeholder="Contoh: Jl. Cihampelas No. 12"
@@ -1232,6 +1304,7 @@ export default function CoordinatorStore() {
                       <input
                         id="addr-rtrw"
                         className="brk-input"
+                        maxLength={40}
                         value={rtRw}
                         onChange={(e) => setRtRw(e.target.value)}
                         placeholder="RT 03/RW 05"
@@ -1253,11 +1326,17 @@ export default function CoordinatorStore() {
                   </FieldWrapper>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <FieldWrapper id="addr-pos" label="Kode pos" required>
+                    <FieldWrapper
+                      id="addr-pos"
+                      label="Kode pos"
+                      required
+                      helper="Harus tepat 5 digit angka."
+                    >
                       <input
                         id="addr-pos"
                         className="brk-input brk-num"
                         inputMode="numeric"
+                        minLength={5}
                         maxLength={5}
                         value={kodePos}
                         onChange={(e) => setKodePos(e.target.value)}
@@ -1275,6 +1354,7 @@ export default function CoordinatorStore() {
                         id="addr-kontak"
                         className="brk-input brk-num"
                         inputMode="tel"
+                        maxLength={50}
                         value={kontakToko}
                         onChange={(e) => setKontakToko(e.target.value)}
                         placeholder="0812 3456 7890"
@@ -1287,10 +1367,13 @@ export default function CoordinatorStore() {
                     id="addr-patokan"
                     label="Patokan (penanda dekat)"
                     required
+                    helper="Minimal 5 karakter agar mudah ditemukan saat penjemputan atau ambil di tempat."
                   >
                     <input
                       id="addr-patokan"
                       className="brk-input"
+                      minLength={5}
+                      maxLength={255}
                       value={patokan}
                       onChange={(e) => setPatokan(e.target.value)}
                       placeholder="Dekat Masjid Al-Hidayah, gerbang biru"
@@ -1458,6 +1541,7 @@ export default function CoordinatorStore() {
                     <input
                       id="addr-bukti"
                       className="brk-input"
+                      maxLength={255}
                       value={buktiRef}
                       onChange={(e) => setBuktiRef(e.target.value)}
                       placeholder="Contoh: Tagihan PLN November 2026 / Surat Domisili RT 03"

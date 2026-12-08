@@ -164,6 +164,12 @@ const CODE_HINTS: Record<string, string> = {
     "Urutan perubahan status pesanan tidak valid. Pastikan alur status diikuti (dibayar -> disiapkan -> dikirim / siap_diambil).",
   STORE_NOT_READY:
     "Toko, alamat terverifikasi, atau verifikasi koordinator belum lengkap. Lengkapi persyaratan di menu Toko saya terlebih dahulu.",
+  STORE_REQUIRED:
+    "Profil toko belum dibuat. Simpan profil toko terlebih dahulu sebelum mengajukan alamat toko.",
+  ADDRESS_INVALID:
+    "Data alamat toko belum valid. Periksa kembali kelengkapan jalan, kode pos 5 digit, patokan minimal 5 karakter, dan koordinat.",
+  ALREADY_VERIFIED:
+    "Koordinator ini sudah terverifikasi. Gunakan menu Ubah wilayah / level untuk memperbarui data koordinator.",
 };
 
 export function parseBarokahiinError(

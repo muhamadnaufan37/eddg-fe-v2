@@ -120,7 +120,26 @@ flowchart TD
         }
       }
       ```
-- **`POST /console/store/address/submit`** — Ajukan alamat toko untuk verifikasi `V1–V8`:
+### 2.1b Detail `/console/store/address/submit` & `/console/store/score` (Perbaikan Onboarding Toko)
+
+#### A. Ajukan Alamat Toko (`POST /api/v1/barokahiin/console/store/address/submit`)
+- **Prasyarat**: Profil toko harus sudah dibuat lewat `PATCH /console/store` terlebih dahulu (jika belum, backend membalas `422 STORE_REQUIRED`).
+- **Payload Wajib & Aturan Validasi**:
+  | Field | Wajib? | Aturan / Nilai |
+  |---|---|---|
+  | `jalan_nomor` | Ya | String, maks 255 karakter |
+  | `rt_rw` | Ya | String, maks 40 karakter (mis. `"RT 02 / RW 05"`) |
+  | `village_code` / `district_code` / `regency_code` / `wilayah_code` / `region_id` | Ya *(pilih salah satu)* | Disarankan kirim `village_code` dari dropdown `/public/wilayah/*` |
+  | `kode_pos` | Ya | String, **tepat 5 karakter** (mis. `"40614"`) |
+  | `patokan` | Ya | String, **min 5 karakter**, maks 255 karakter |
+  | `lat`, `lng` | Ya | Angka koordinat (`lat`: `-90..90`, `lng`: `-180..180`) |
+  | `jenis_tempat` | Ya | Enum: `rumah` \| `ruko` \| `gudang` |
+  | `status_penguasaan` | Ya | Enum: `milik` \| `sewa` \| `pinjam` |
+  | `bukti_ref` | Ya | String, maks 255 karakter (nomor/referensi bukti domisili/tagihan) |
+  | `kontak_toko` | Ya | String, maks 50 karakter |
+  | `foto_media_ids` | Opsional | Array ID media hasil upload `POST /console/media/uploads` |
+
+- **Contoh Request**:
   ```json
   {
     "jalan_nomor": "Jl. A.H. Nasution No. 88",
@@ -139,8 +158,25 @@ flowchart TD
     "kontak_toko": "081200009999"
   }
   ```
-  - Ditolak `409 ACTIVE_ORDERS_EXIST` selama masih ada pesanan aktif (`dibayar`, `disiapkan`, `siap_diambil`, `dikirim`).
-- `POST /console/store/pause` (`{ "days": 1..30 }`), `POST /console/store/resume`, `GET /console/store/score`.
+- **Perilaku & Perbaikan Onboarding Koordinator Baru**:
+  - **Koordinator baru (belum ditetapkan wilayahnya oleh Admin)**: tetap dapat langsung mengajukan alamat toko (`201 Created`, `status: "diajukan"`, `is_active: false`) sehingga tidak terjadi *deadlock* onboarding. Admin kemudian memverifikasi alamat (`V1–V8`) sekaligus menetapkan wilayah koordinator.
+  - **Koordinator yang sudah memiliki wilayah penugasan**: alamat tetap divalidasi harus berada dalam wilayah penugasan (`422 ADDRESS_INVALID` jika di luar wilayah).
+  - **Saat ada pesanan aktif**: perubahan alamat ditolak dengan `409 ACTIVE_ORDERS_EXIST` selama masih ada pesanan berstatus `dibayar`, `disiapkan`, `siap_diambil`, atau `dikirim`.
+
+#### B. Skor Toko & Jeda Toko (`GET /console/store/score`, `POST /console/store/pause`, `POST /console/store/resume`)
+- **`GET /api/v1/barokahiin/console/store/score`**:
+  - **Jika toko sudah dibuat**: mengembalikan `200 OK` berisi snapshot skor toko.
+  - **Jika toko belum dibuat (`store === null`)** *(perbaikan dari error `500 TypeError` sebelumnya)*: kini aman mengembalikan **`200 OK`** dengan:
+    ```json
+    {
+      "success": true,
+      "message": "Toko belum dibuat.",
+      "data": null
+    }
+    ```
+    Frontend cukup menangani `data === null` sebagai *empty state* onboarding toko.
+- **`POST /api/v1/barokahiin/console/store/pause`** (`{ "days": 1..30 }`) & **`POST /api/v1/barokahiin/console/store/resume`**:
+  - Jika toko belum dibuat, kini mengembalikan **`422 STORE_REQUIRED`** (`"Buat profil toko terlebih dahulu."`), bukan `500`.
 
 ### 2.2 Donatur & Persetujuan Wajib
 - `GET /console/donors`, `GET /console/donors/{uuid}`
@@ -223,8 +259,27 @@ Pengajuan donasi barang dari menu **Donasi Barang** di Storefront berisi data ri
 
 ### 3.1 Dasbor, Koordinator, Toko, & Verifikasi Alamat (`V1–V8`)
 - `GET /admin/dashboard`
-- `GET /admin/coordinators` → `POST /admin/coordinators/{uuid}/verify` (mendukung `regency_codes[]` / `wilayah_codes[]` seperti `["32.73", "32.77"]` — otomatis disinkronkan dari `wilayah.id`; `region_ids[]` tetap kompatibel), `POST /admin/coordinators/{uuid}/sanctions`
-- `GET /admin/stores` → `POST /admin/stores/{uuid}/moderate`
+- **Manajemen Koordinator & Wilayah (`GET /admin/coordinators?per_page=20`)**:
+  - Setiap baris menyertakan field ringkas siap tampil (tidak hanya `uuid`):
+    - **`nama`**, **`username`**, **`email`**, **`wilayah_label`** (gabungan nama wilayah penugasan atau fallback `area_publik` alamat toko)
+    - **`is_verified`** (`boolean`: `true` jika status `diverifikasi`/`aktif`), **`can_verify`** (`boolean`: gunakan untuk menonaktifkan/menyembunyikan tombol **"Verifikasi"** jika sudah terverifikasi), dan **`sanctions_count`**
+    - **`store_detail`**: objek detail toko koordinator (`uuid`, `nama`, `slug`, `status`, `deskripsi`, `jam_operasional`, `store_score`, `items_count`, `area_publik`, `alamat_status`, serta `alamat_terakhir`: `{ uuid, status, is_active, area_publik, jalan_nomor, rt_rw, kode_pos, patokan, kontak_toko, jenis_tempat, status_penguasaan, region }`) — `null` jika koordinator belum membuat toko.
+    - Relasi lengkap `user`, `kyc`, `regions[]`, dan `store` tetap tersedia.
+  - **Detail Koordinator + Riwayat Verifikasi & Sanksi**: `GET /admin/coordinators/{uuid}`
+    - Mengembalikan seluruh data di atas ditambah:
+      - **`verification_history[]`**: riwayat kronologis verifikasi & perubahan wilayah/level/status (`{ id, aksi, sebelum, sesudah, alasan, waktu, oleh: { id, nama, username, email } }`).
+      - **`sanctions[]`**: riwayat sanksi koordinator (`{ uuid, tingkat, jenis, alasan, mulai, selesai, created_at, oleh: { id, nama, username, email } }`).
+  - **Verifikasi Awal Koordinator**: `POST /admin/coordinators/{uuid}/verify` *(mendukung `regency_codes[]` / `wilayah_codes[]` seperti `["32.73", "32.77"]` — otomatis disinkronkan dari `wilayah.id`; `region_ids[]` tetap kompatibel)*
+    - **Guard anti-verifikasi ganda**: jika koordinator sudah berstatus `aktif` atau `diverifikasi`, request `/verify` ulang ditolak **`409 ALREADY_VERIFIED`**.
+  - **Ubah Wilayah / Level / Status (Setelah Terverifikasi)**: `PATCH /admin/coordinators/{uuid}` (`{ "level"?, "status"?, "regency_codes"?, "wilayah_codes"?, "region_ids"?, "alasan"? }`) — otomatis tercatat di `verification_history[]`.
+  - **Catat Sanksi**: `POST /admin/coordinators/{uuid}/sanctions` (`{ "tingkat": "ringan|sedang|berat", "jenis", "alasan", "selesai"? }`).
+- **Daftar Toko & Antrean Verifikasi Alamat (`GET /admin/stores?per_page=20`)**:
+  - Setiap baris kini menyertakan field siap tampil untuk kolom **Koordinator**, **Wilayah**, & **Antrean Alamat**:
+    - **`koordinator_nama`**, **`koordinator_email`**, **`koordinator_username`** (fallback otomatis `nama_lengkap` → `name` → `username` → `email`)
+    - **`wilayah_label`** (diambil dari `active_address.area_publik` → `active_address.region.nama` → `latest_address.area_publik` → `latest_address.region.nama` → `coordinator.regions`)
+    - **`latest_address`** & **`pending_address`** (alamat yang berstatus `diajukan`/`dalam_verifikasi`, lengkap dengan `region` & `checks[]`), serta **`items_count`**.
+    - Relasi lengkap `coordinator.user`, `coordinator.regions`, `active_address.region`, dan `addresses[].region` juga selalu dimuat.
+  - Moderasi toko: `POST /admin/stores/{uuid}/moderate`.
 - Verifikasi Alamat Toko:
   - `POST /admin/store-addresses/{addressUuid}/checks` (`kode`: `V1..V8`, `lulus`: `true|false`, `catatan?`)
   - `POST /admin/store-addresses/{addressUuid}/verify` *(butuh `V1–V7`, plus `V8` untuk Level 1)*
@@ -249,6 +304,30 @@ Pengajuan donasi barang dari menu **Donasi Barang** di Storefront berisi data ri
 - **Skema Bagi Hasil & Halaman Statis**:
   - `GET /admin/split-schemes`, `POST /admin/split-schemes`, `POST /admin/split-schemes/{uuid}/announce`
   - `GET /admin/pages`, `PUT /admin/pages`, `GET /admin/config`, `PATCH /admin/config`, `PATCH /admin/settings`, `GET /admin/audit-logs`
+
+### 3.3b Pantau & Tugaskan Pengajuan Donasi Barang Lintas Wilayah (Admin)
+Admin (`role_id = 1`) dapat memantau seluruh pengajuan donasi barang dari Storefront lintas wilayah, termasuk pengajuan di wilayah yang **belum memiliki koordinator aktif terdekat** (`assigned_coordinator_id = null`):
+
+- **Daftar Semua Pengajuan**: `GET /admin/donation-requests`
+  - Query parameter opsional:
+    - `status`: `diajukan` | `dijadwalkan` | `diambil` | `selesai` | `dibatalkan`
+    - `unassigned`: `true` *(filter khusus pengajuan yang belum ada koordinatornya)*
+    - `coordinator_uuid`: filter berdasarkan koordinator tertentu
+    - `q`: pencarian pada `kode_pengajuan`, `nama_donatur`, `ringkasan_barang`, atau `alamat_singkat`
+    - `per_page`: `1–100` (default `20`)
+  - Setiap item menyertakan `foto_urls[]`, `region`, `assigned_coordinator` (beserta `user` & `store`), serta `donor`.
+- **Tugaskan / Ganti Koordinator & Update Status**: `PATCH /admin/donation-requests/{uuid}`
+  ```json
+  {
+    "coordinator_uuid": "uuid-koordinator",
+    "status": "dijadwalkan",
+    "catatan": "Ditugaskan manual oleh Admin ke koordinator terdekat"
+  }
+  ```
+  *(Semua field opsional; kirim `coordinator_uuid: null` jika ingin melepas penugasan koordinator.)*
+- **Hapus Pengajuan Donasi Barang (Khusus Admin)**: `DELETE /admin/donation-requests/{uuid}`
+  - Hanya dapat diakses oleh **Admin (`role_id = 1`)**; role lain ditolak `403`.
+  - Menghapus data pengajuan beserta file foto awal yang tersimpan di server, lalu mengembalikan `{ "uuid": "...", "kode_pengajuan": "..." }`.
 
 ### 3.4 Master Data Admin (Kategori, SOP, Panduan Harga, Ongkir)
 - **Kategori**: `GET /admin/categories`, `POST /admin/categories`, `PATCH /admin/categories/{uuid}`, `DELETE /admin/categories/{uuid}`
