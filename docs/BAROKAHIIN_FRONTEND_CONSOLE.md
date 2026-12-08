@@ -263,7 +263,7 @@ Pengajuan donasi barang dari menu **Donasi Barang** di Storefront berisi data ri
   - Setiap baris menyertakan field ringkas siap tampil (tidak hanya `uuid`):
     - **`nama`**, **`username`**, **`email`**, **`wilayah_label`** (gabungan nama wilayah penugasan atau fallback `area_publik` alamat toko)
     - **`is_verified`** (`boolean`: `true` jika status `diverifikasi`/`aktif`), **`can_verify`** (`boolean`: gunakan untuk menonaktifkan/menyembunyikan tombol **"Verifikasi"** jika sudah terverifikasi), dan **`sanctions_count`**
-    - **`store_detail`**: objek detail toko koordinator (`uuid`, `nama`, `slug`, `status`, `deskripsi`, `jam_operasional`, `store_score`, `items_count`, `area_publik`, `alamat_status`, serta `alamat_terakhir`: `{ uuid, status, is_active, area_publik, jalan_nomor, rt_rw, kode_pos, patokan, kontak_toko, jenis_tempat, status_penguasaan, region }`) — `null` jika koordinator belum membuat toko.
+    - **`store_detail`**: objek detail toko koordinator (`uuid`, `nama`, `slug`, `status`, `deskripsi`, `jam_operasional`, `store_score`, `items_count`, `area_publik`, `alamat_status`, serta `alamat_terakhir`: `{ uuid, status, is_active, area_publik, jalan_nomor, rt_rw, kode_pos, patokan, bukti_ref, kontak_toko, jenis_tempat, status_penguasaan, region }`) — `null` jika koordinator belum membuat toko.
     - Relasi lengkap `user`, `kyc`, `regions[]`, dan `store` tetap tersedia.
   - **Detail Koordinator + Riwayat Verifikasi & Sanksi**: `GET /admin/coordinators/{uuid}`
     - Mengembalikan seluruh data di atas ditambah:

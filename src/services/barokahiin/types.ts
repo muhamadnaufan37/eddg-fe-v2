@@ -163,6 +163,7 @@ export interface CoordinatorStoreDetailAddress {
   rt_rw?: string | null;
   kode_pos?: string | null;
   patokan?: string | null;
+  bukti_ref?: string | null;
   kontak_toko?: string | null;
   jenis_tempat?: "rumah" | "ruko" | "gudang" | string | null;
   status_penguasaan?: "milik" | "sewa" | "pinjam" | string | null;

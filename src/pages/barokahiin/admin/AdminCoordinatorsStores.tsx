@@ -124,10 +124,53 @@ function resolveTargetAddress(
     store?.active_address ||
     store?.addresses?.[0] ||
     null;
-  if (fromStore) return fromStore;
 
-  const fallbackAddr = coord?.store_detail?.alamat_terakhir;
+  const fallbackAddr = coord?.store_detail?.alamat_terakhir ?? null;
+
+  if (fromStore && fallbackAddr) {
+    const sameAddress =
+      !fromStore.uuid ||
+      !fallbackAddr.uuid ||
+      fromStore.uuid === fallbackAddr.uuid;
+    if (sameAddress) {
+      const fbAny = fallbackAddr as unknown as Record<string, unknown>;
+      return {
+        ...fromStore,
+        jalan_nomor: fromStore.jalan_nomor || fallbackAddr.jalan_nomor || "",
+        rt_rw: fromStore.rt_rw || fallbackAddr.rt_rw || "",
+        kode_pos: fromStore.kode_pos || fallbackAddr.kode_pos || "",
+        patokan: fromStore.patokan || fallbackAddr.patokan || "",
+        area_publik: fromStore.area_publik || fallbackAddr.area_publik || null,
+        kontak_toko: fromStore.kontak_toko || fallbackAddr.kontak_toko || null,
+        bukti_ref:
+          fromStore.bukti_ref ||
+          fallbackAddr.bukti_ref ||
+          pickFirstString(fbAny, [
+            "bukti_alamat_ref",
+            "bukti_alamat",
+            "bukti_domisili",
+            "bukti_dokumen",
+            "proof_ref",
+            "bukti_url",
+          ]) ||
+          null,
+        jenis_tempat:
+          fromStore.jenis_tempat ||
+          (fallbackAddr.jenis_tempat as "rumah" | "ruko" | "gudang") ||
+          "rumah",
+        status_penguasaan:
+          fromStore.status_penguasaan ||
+          (fallbackAddr.status_penguasaan as "milik" | "sewa" | "pinjam") ||
+          "milik",
+        region: fromStore.region || fallbackAddr.region || null,
+      };
+    }
+  }
+
+  if (fromStore) return fromStore;
   if (!fallbackAddr) return null;
+
+  const fbAny = fallbackAddr as unknown as Record<string, unknown>;
   return {
     uuid: fallbackAddr.uuid,
     status: fallbackAddr.status,
@@ -146,6 +189,16 @@ function resolveTargetAddress(
     status_penguasaan:
       (fallbackAddr.status_penguasaan as "milik" | "sewa" | "pinjam") ?? "milik",
     kontak_toko: fallbackAddr.kontak_toko ?? null,
+    bukti_ref:
+      pickFirstString(fbAny, [
+        "bukti_ref",
+        "bukti_alamat_ref",
+        "bukti_alamat",
+        "bukti_domisili",
+        "bukti_dokumen",
+        "proof_ref",
+        "bukti_url",
+      ]) || null,
   };
 }
 
@@ -587,11 +640,25 @@ export default function AdminCoordinatorsStores() {
   // Derived address details for active modal entry
   const addrSources = [
     targetAddr,
+    activeCoord?.store_detail?.alamat_terakhir,
     activeStore?.pending_address,
     activeStore?.latest_address,
     activeStore?.active_address,
     ...(activeStore?.addresses ?? []),
   ].filter(Boolean) as unknown as Array<Record<string, unknown>>;
+
+  const resolvedJalanNomor =
+    addrSources
+      .map((src) =>
+        pickFirstString(src, [
+          "jalan_nomor",
+          "jalan",
+          "alamat",
+          "alamat_lengkap",
+          "street",
+        ]),
+      )
+      .find(Boolean) || "";
 
   const resolvedBuktiAlamat =
     addrSources
@@ -1332,7 +1399,7 @@ export default function AdminCoordinatorsStores() {
                             Jalan & nomor
                           </dt>
                           <dd className="mt-0.5 font-semibold">
-                            {targetAddr.jalan_nomor || "-"}
+                            {resolvedJalanNomor || "-"}
                             {targetAddr.rt_rw ? ` (${targetAddr.rt_rw})` : ""}
                           </dd>
                         </div>
