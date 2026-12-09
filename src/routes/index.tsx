@@ -556,6 +556,21 @@ export const routes: TRoute[] = [
     element: React.lazy(() => import("../pages/auth/profile/change-password")),
     fullScreen: false,
   },
+  {
+    exact: true,
+    layout: Layout,
+    guard: AuthGuard,
+    path: "/auth/security-2fa",
+    role: [
+      "admin",
+      "ptgs-sensus",
+      "admin-data-center",
+      "pengurus",
+      "koordinator-barokahiin",
+    ],
+    element: React.lazy(() => import("../pages/auth/profile/security-2fa")),
+    fullScreen: false,
+  },
 
   //Path 404
   {

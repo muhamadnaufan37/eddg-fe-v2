@@ -26,8 +26,7 @@ export type AdminTab =
   | "finance"
   | "charity"
   | "master"
-  | "config"
-  | "security";
+  | "config";
 
 export interface AdminNavigateOptions {
   financeSubTab?: "payouts" | "ledger" | "disputes";

@@ -59,12 +59,22 @@ const ProfileDetail = () => {
                 Profile User
               </h1>
 
-              <button
-                onClick={() => navigate("/auth/change-password")}
-                className={`w-full sm:w-auto px-4 py-2 rounded-lg transition-all text-sm sm:text-base font-medium ${THEME_COLORS.button.primary} ${THEME_COLORS.button.primaryText}`}
-              >
-                Ubah Password
-              </button>
+              <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => navigate("/auth/security-2fa")}
+                  className={`flex-1 sm:flex-none px-4 py-2 rounded-lg border transition-all text-sm sm:text-base font-medium ${THEME_COLORS.border.default} ${THEME_COLORS.text.primary} ${THEME_COLORS.hover.item}`}
+                >
+                  Keamanan 2FA
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/auth/change-password")}
+                  className={`flex-1 sm:flex-none px-4 py-2 rounded-lg transition-all text-sm sm:text-base font-medium ${THEME_COLORS.button.primary} ${THEME_COLORS.button.primaryText}`}
+                >
+                  Ubah Password
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 md:gap-6">

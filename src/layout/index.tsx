@@ -250,6 +250,14 @@ const Layout: React.FC<TLayoutProps> = ({ children, fullScreen = false }) => {
         onSelect: () => navigate("/auth/profile"),
       },
       {
+        id: "act-security-2fa",
+        title: "Keamanan 2FA (TOTP)",
+        group: "Akun",
+        keywords: "2fa keamanan security totp authenticator otp recovery",
+        icon: <KeyRound size={18} aria-hidden="true" />,
+        onSelect: () => navigate("/auth/security-2fa"),
+      },
+      {
         id: "act-drawer",
         title: "Buka Menu Navigasi Lengkap",
         group: "Aksi Cepat",
@@ -525,6 +533,17 @@ const Layout: React.FC<TLayoutProps> = ({ children, fullScreen = false }) => {
                   >
                     <Users className="size-4 shrink-0" aria-hidden="true" />
                     <span>Profil saya</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close();
+                      navigate("/auth/security-2fa");
+                    }}
+                    className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-[#353535]"
+                  >
+                    <KeyRound className="size-4 shrink-0" aria-hidden="true" />
+                    <span>Keamanan 2FA</span>
                   </button>
                   <button
                     type="button"

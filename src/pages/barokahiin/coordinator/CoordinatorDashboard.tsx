@@ -41,8 +41,7 @@ export type CoordinatorTab =
   | "orders"
   | "wallet"
   | "charity"
-  | "guide"
-  | "security";
+  | "guide";
 
 export default function CoordinatorDashboard({
   onNavigate,

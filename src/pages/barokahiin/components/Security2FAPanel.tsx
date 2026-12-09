@@ -116,8 +116,8 @@ export default function Security2FAPanel() {
     <div className="space-y-5">
       <ConsolePanel
         icon={ShieldCheck}
-        title="Keamanan 2FA TOTP (PRD AUT-01)"
-        description="Lindungi akun Admin dan Koordinator dengan autentikasi dua faktor menggunakan Google Authenticator, Authy, atau aplikasi TOTP lainnya."
+        title="Keamanan 2FA TOTP"
+        description="Lindungi akun Anda dengan autentikasi dua faktor menggunakan Google Authenticator, Authy, atau aplikasi TOTP lainnya."
       >
         <div className="space-y-4">
           <InfoBanner
