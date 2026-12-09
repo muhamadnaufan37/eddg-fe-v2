@@ -202,11 +202,15 @@ function resolveTargetAddress(
   };
 }
 
-export default function AdminCoordinatorsStores() {
+export default function AdminCoordinatorsStores({
+  initialFilter = "all",
+}: {
+  initialFilter?: QueueFilter;
+} = {}) {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<QueueFilter>("all");
+  const [filter, setFilter] = useState<QueueFilter>(initialFilter);
 
   // Stepper modal state
   const [modalKey, setModalKey] = useState<string | null>(null);
@@ -1467,7 +1471,7 @@ export default function AdminCoordinatorsStores() {
                           >
                             Bukti alamat (V5)
                           </dt>
-                          <dd className="mt-0.5 break-words">
+                          <dd className="mt-0.5 wrap-break-word">
                             {resolvedBuktiAlamat ? (
                               /^https?:\/\//i.test(resolvedBuktiAlamat) ? (
                                 <a
@@ -1850,7 +1854,7 @@ export default function AdminCoordinatorsStores() {
                                           >
                                             Sebelum
                                           </span>
-                                          <span className="break-words">
+                                          <span className="wrap-break-word">
                                             {formatSnapshotValue(entry.sebelum)}
                                           </span>
                                         </div>
@@ -1861,7 +1865,7 @@ export default function AdminCoordinatorsStores() {
                                           >
                                             Sesudah
                                           </span>
-                                          <span className="break-words">
+                                          <span className="wrap-break-word">
                                             {formatSnapshotValue(entry.sesudah)}
                                           </span>
                                         </div>

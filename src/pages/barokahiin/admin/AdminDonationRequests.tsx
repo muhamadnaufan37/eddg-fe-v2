@@ -124,6 +124,10 @@ export default function AdminDonationRequests() {
     () => [
       { value: "", label: "Lepas penugasan (tanpa koordinator)" },
       ...coordinators.map((c) => {
+        const isActiveCoord =
+          c.is_verified === true ||
+          c.status === "aktif" ||
+          c.status === "diverifikasi";
         const storeName = c.store_detail?.nama || c.store?.nama;
         const regionsText =
           c.wilayah_label ||
@@ -134,10 +138,12 @@ export default function AdminDonationRequests() {
           c.nama || c.username || c.email || (c.uuid ? c.uuid.slice(0, 8) : "-"),
           storeName ? `Toko: ${storeName}` : null,
           regionsText ? `[${regionsText}]` : null,
+          !isActiveCoord ? `(Status: ${c.status})` : null,
         ].filter(Boolean);
         return {
           value: c.uuid,
           label: labelParts.join(" - "),
+          disabled: !isActiveCoord,
         };
       }),
     ],

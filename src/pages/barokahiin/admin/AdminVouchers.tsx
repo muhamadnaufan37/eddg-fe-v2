@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import {
   createAdminVoucher,
   deleteAdminVoucher,
+  getAdminCategories,
   getAdminVouchers,
   parseBarokahiinError,
   updateAdminVoucher,
@@ -70,7 +71,8 @@ function toDateTimeLocal(val?: string | null): string {
   if (!val) return "";
   const d = new Date(val);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toISOString().slice(0, 16);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export default function AdminVouchers() {
@@ -87,6 +89,14 @@ export default function AdminVouchers() {
     queryKey: ["barokahiin", "admin", "vouchers", search, page],
     queryFn: () => getAdminVouchers({ q: search, page, per_page: 15 }),
   });
+
+  const categoriesQuery = useQuery({
+    queryKey: ["barokahiin", "admin", "categories"],
+    queryFn: getAdminCategories,
+    staleTime: 1000 * 60 * 10,
+  });
+
+  const liveCategories = unwrapList(categoriesQuery.data).items;
 
   const buildPayload = (): AdminVoucherPayload => ({
     code: form.code.trim().toUpperCase(),
@@ -263,7 +273,7 @@ export default function AdminVouchers() {
                       {v.code}
                     </span>
                     <div className="flex flex-wrap gap-1.5">
-                      <StatusBadge value={v.is_active ? "aktif" : "ditarik"} />
+                      <StatusBadge value={v.is_active ? "aktif" : "nonaktif"} />
                       {v.is_public && (
                         <span
                           className="rounded-full border px-2.5 py-1 text-xs font-semibold"
@@ -541,14 +551,22 @@ export default function AdminVouchers() {
                       setForm((prev) => ({ ...prev, category_id: v }))
                     }
                     placeholder="Semua kategori"
+                    loading={categoriesQuery.isLoading}
                     options={[
                       { value: "", label: "Semua kategori" },
-                      ...ITEM_CATEGORIES_SEED.filter((c) => !c.forbidden).map(
-                        (c) => ({
-                          value: String(c.id),
-                          label: `${c.code} - ${c.nama}`,
-                        }),
-                      ),
+                      ...(liveCategories.length > 0
+                        ? liveCategories
+                            .filter((c) => !c.terlarang)
+                            .map((c) => ({
+                              value: String(c.id ?? c.uuid),
+                              label: `${c.kode} - ${c.nama}`,
+                            }))
+                        : ITEM_CATEGORIES_SEED.filter((c) => !c.forbidden).map(
+                            (c) => ({
+                              value: String(c.id),
+                              label: `${c.code} - ${c.nama}`,
+                            }),
+                          )),
                     ]}
                   />
                 </FieldWrapper>

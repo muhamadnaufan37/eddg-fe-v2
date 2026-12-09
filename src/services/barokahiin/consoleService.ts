@@ -1,6 +1,7 @@
 import {
   CONSOLE_BASE,
   createIdempotencyKey,
+  deleteApiData,
   downloadApiCsv,
   getApiData,
   patchApiData,
@@ -9,6 +10,8 @@ import {
   uploadApiForm,
 } from "./apiClient";
 import type {
+  AdminCategory,
+  AdminPriceGuideline,
   BarokahiinMedia,
   CharityDisbursement,
   CharityProgram,
@@ -19,6 +22,7 @@ import type {
   ConsoleItem,
   ConsoleOrder,
   ConsoleWalletSummary,
+  CoordinatorKyc,
   CoordinatorStore,
   DonationRequestStatus,
   FlexibleOperatingHours,
@@ -383,6 +387,47 @@ export const replyConsoleDispute = (uuid: string, pesan: string) =>
 
 export const getConsoleWallet = () =>
   getApiData<ConsoleWalletSummary>(CONSOLE_BASE, "/wallet");
+
+export const getConsoleKyc = () =>
+  getApiData<CoordinatorKyc | null>(CONSOLE_BASE, "/kyc");
+
+export const saveConsoleKyc = (payload: {
+  rekening_bank: string;
+  rekening_no: string;
+  rekening_atas_nama: string;
+  dokumen_ref?: string;
+  catatan?: string;
+}) => putApiData<CoordinatorKyc>(CONSOLE_BASE, "/kyc", payload);
+
+export const getConsoleCategories = () =>
+  getApiData<PaginatedList<AdminCategory> | AdminCategory[]>(
+    CONSOLE_BASE,
+    "/categories",
+  );
+
+export const getConsolePriceGuidelines = (
+  params: { category_id?: number | string; grade?: string } = {},
+) =>
+  getApiData<PaginatedList<AdminPriceGuideline> | AdminPriceGuideline[]>(
+    CONSOLE_BASE,
+    "/price-guidelines",
+    params,
+  );
+
+export const deleteConsoleMedia = (uuid: string) =>
+  deleteApiData<unknown>(
+    CONSOLE_BASE,
+    `/media/${encodeURIComponent(uuid)}`,
+  );
+
+export const getConsolePayouts = (
+  params: { status?: string; page?: number; per_page?: number } = {},
+) =>
+  getApiData<PaginatedList<PayoutRecord> | PayoutRecord[]>(
+    CONSOLE_BASE,
+    "/payouts",
+    params,
+  );
 
 export const getConsoleWalletEntries = (
   params: { page?: number; per_page?: number } = {},

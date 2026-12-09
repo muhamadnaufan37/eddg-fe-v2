@@ -280,8 +280,8 @@ export default function CoordinatorStore() {
   const [wilayah, setWilayah] = useState<WilayahValue>(EMPTY_WILAYAH);
   const [kodePos, setKodePos] = useState("");
   const [patokan, setPatokan] = useState("");
-  const [lat, setLat] = useState("-6.9175");
-  const [lng, setLng] = useState("107.6191");
+  const [lat, setLat] = useState("");
+  const [lng, setLng] = useState("");
   const [jenisTempat, setJenisTempat] = useState<"rumah" | "ruko" | "gudang">(
     "rumah",
   );
@@ -557,6 +557,13 @@ export default function CoordinatorStore() {
       setAddrStep(1);
       return;
     }
+    if (!lat.trim() || !lng.trim()) {
+      setAddressError(
+        "Koordinat lokasi wajib diisi. Klik Gunakan GPS pada Langkah 2 atau masukkan latitude dan longitude.",
+      );
+      setAddrStep(2);
+      return;
+    }
     const latNum = Number(lat);
     const lngNum = Number(lng);
     if (
@@ -648,8 +655,11 @@ export default function CoordinatorStore() {
         </div>
       </ConsolePanel>
 
+      {/* Reorder visually so new coordinators see Profil Toko FIRST before Alamat Toko */}
+      <div className="flex flex-col gap-5">
       {/* Compact Verified Address Card (opens Modal for editing/submitting) */}
       <ConsolePanel
+        className={!store ? "order-2" : "order-1"}
         icon={MapPin}
         title="Alamat Toko Terverifikasi (Titik Ambil)"
         description="Alamat lengkap hanya dibuka ke pembeli yang sudah membayar dengan metode Ambil di tempat."
@@ -818,7 +828,7 @@ export default function CoordinatorStore() {
       </ConsolePanel>
 
       {/* Profile + Live public preview & Store Score */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className={`grid grid-cols-1 gap-5 lg:grid-cols-12 ${!store ? "order-1" : "order-2"}`}>
         <ConsolePanel
           className="lg:col-span-7"
           icon={Store}
@@ -1198,6 +1208,7 @@ export default function CoordinatorStore() {
           </ConsolePanel>
         </div>
       </div>
+      </div>
 
       {/* Store Address Verification Modal (3-step wizard) */}
       {addressModalOpen && (
@@ -1571,6 +1582,11 @@ export default function CoordinatorStore() {
                       buttonLabel="Ambil foto lokasi"
                       onUploaded={(media) =>
                         setUploadedPhotos((prev) => [...prev, media])
+                      }
+                      onRemoved={(removed) =>
+                        setUploadedPhotos((prev) =>
+                          prev.filter((m) => m.uuid !== removed.uuid),
+                        )
                       }
                     />
                     {uploadedPhotos.length > 0 && (

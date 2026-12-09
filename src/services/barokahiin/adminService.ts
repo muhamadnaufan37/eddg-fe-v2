@@ -14,6 +14,7 @@ import type {
   AdminCategory,
   AdminDashboardData,
   AdminDonationRequest,
+  AdminPoolBalances,
   AdminPriceGuideline,
   AdminShippingRate,
   AdminSopCheck,
@@ -161,7 +162,26 @@ export const rejectStoreAddress = (
     payload,
   );
 
-// --- 3.2 Review Queue & Audit Sampling ---
+// --- 3.2 All Items, Review Queue & Audit Sampling ---
+
+export const getAdminItems = (
+  params: {
+    status?: string;
+    q?: string;
+    category_id?: number | string;
+    jalur?: string;
+    grade?: string;
+    store_uuid?: string;
+    coordinator_uuid?: string;
+    page?: number;
+    per_page?: number;
+  } = {},
+) =>
+  getApiData<PaginatedList<ConsoleItem> | ConsoleItem[]>(
+    ADMIN_BASE,
+    "/items",
+    params,
+  );
 
 export const getAdminReviewQueue = (
   params: { page?: number; per_page?: number } = {},
@@ -296,6 +316,12 @@ export const getAdminDisputes = (
     params,
   );
 
+export const getAdminDisputeDetail = (uuid: string) =>
+  getApiData<ConsoleDispute>(
+    ADMIN_BASE,
+    `/disputes/${encodeURIComponent(uuid)}`,
+  );
+
 export const decideAdminDispute = (
   uuid: string,
   payload: {
@@ -386,6 +412,16 @@ export const approveAdminProgram = (uuid: string) =>
     `/programs/${encodeURIComponent(uuid)}/approve`,
   );
 
+export const rejectAdminProgram = (uuid: string, alasan: string) =>
+  postApiData<CharityProgram>(
+    ADMIN_BASE,
+    `/programs/${encodeURIComponent(uuid)}/reject`,
+    { alasan },
+  );
+
+export const getAdminPoolBalances = () =>
+  getApiData<AdminPoolBalances>(ADMIN_BASE, "/pool/balances");
+
 export const allocateAdminPool = (
   payload: {
     province_code?: string;
@@ -403,10 +439,31 @@ export const allocateAdminPool = (
     idempotencyKey,
   });
 
+export const getAdminDisbursements = (
+  params: {
+    status?: string;
+    program_uuid?: string;
+    page?: number;
+    per_page?: number;
+  } = {},
+) =>
+  getApiData<PaginatedList<CharityDisbursement> | CharityDisbursement[]>(
+    ADMIN_BASE,
+    "/disbursements",
+    params,
+  );
+
 export const approveAdminDisbursement = (uuid: string) =>
   postApiData<CharityDisbursement>(
     ADMIN_BASE,
     `/disbursements/${encodeURIComponent(uuid)}/approve`,
+  );
+
+export const rejectAdminDisbursement = (uuid: string, alasan: string) =>
+  postApiData<CharityDisbursement>(
+    ADMIN_BASE,
+    `/disbursements/${encodeURIComponent(uuid)}/reject`,
+    { alasan },
   );
 
 export const getAdminSplitSchemes = (
@@ -452,6 +509,9 @@ export const getAdminPages = () =>
 
 export const saveAdminPage = (payload: StaticPageRecord) =>
   putApiData<StaticPageRecord>(ADMIN_BASE, "/pages", payload);
+
+export const getAdminSettings = () =>
+  getApiData<Record<string, unknown>>(ADMIN_BASE, "/settings");
 
 export const updateAdminSettings = (payload: Record<string, unknown>) =>
   patchApiData<Record<string, unknown>>(ADMIN_BASE, "/settings", payload);

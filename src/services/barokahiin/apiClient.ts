@@ -170,6 +170,8 @@ const CODE_HINTS: Record<string, string> = {
     "Data alamat toko belum valid. Periksa kembali kelengkapan jalan, kode pos 5 digit, patokan minimal 5 karakter, dan koordinat.",
   ALREADY_VERIFIED:
     "Koordinator ini sudah terverifikasi. Gunakan menu Ubah wilayah / level untuk memperbarui data koordinator.",
+  USE_PICKUP_ENDPOINT:
+    "Gunakan tombol Tandai sudah diambil agar data Donatur dan 2 persetujuan wajib otomatis dibuat oleh sistem.",
 };
 
 export function parseBarokahiinError(

@@ -273,15 +273,21 @@ export default function CoordinatorDashboard({
             ) : (
               <EmptyState
                 title="Belum ada pesanan yang menunggu tindakan"
-                description="Semua pesanan aktif sudah diproses. Tambah barang kurasi baru untuk meningkatkan penjualan."
+                description={
+                  canCreateItems
+                    ? "Semua pesanan aktif sudah diproses. Tambah barang kurasi baru untuk meningkatkan penjualan."
+                    : "Lengkapi profil dan verifikasi alamat toko terlebih dahulu sebelum menambah barang."
+                }
                 action={
                   <button
                     type="button"
                     className="brk-btn brk-btn-primary"
-                    onClick={() => onNavigate("items")}
+                    onClick={() => onNavigate(canCreateItems ? "items" : "store")}
                   >
                     <Plus className="size-4" aria-hidden="true" />
-                    <span>Tambah barang</span>
+                    <span>
+                      {canCreateItems ? "Tambah barang" : "Lengkapi profil toko"}
+                    </span>
                   </button>
                 }
               />

@@ -199,10 +199,14 @@ Pengajuan donasi barang dari menu **Donasi Barang** di Storefront berisi data ri
    - Respons otomatis membuatkan record **`Donor`** beserta **2 persetujuan wajib aktif (`jual` & `publikasi_media`)**, lalu mengembalikan **`data.donor_uuid`**.
    - **Langkah UI berikutnya**: langsung arahkan Koordinator ke form **Tambah Barang** (`POST /console/items`) dengan `donor_uuid` terisi otomatis untuk menginput detail barang (kategori, foto, grade, berat, harga, SOP).
 3. **Perbarui Status / Catatan Pengajuan**:
-   - `PATCH /console/donation-requests/{uuid}` (`{ "status": "dijadwalkan|diambil|selesai|dibatalkan", "catatan": "..." }`).
+   - `PATCH /console/donation-requests/{uuid}` (`{ "status": "diajukan|dijadwalkan|selesai|dibatalkan", "catatan": "..." }`).
+   - **Larangan Kontrak**: Status `"diambil"` **dilarang** via `PATCH` (ditolak `422 USE_PICKUP_ENDPOINT`) — wajib gunakan `POST /console/donation-requests/{uuid}/pickup` agar record `Donor` + 2 `DonorConsent` otomatis dibuat.
    - Tandai `status: "selesai"` setelah seluruh barang dari pengajuan tersebut selesai dicatat ke katalog.
 
-### 2.3 Barang, Media, & Checklist SOP
+### 2.3 Barang, Referensi Kategori & Harga, Media, & Checklist SOP
+0. **Referensi Form Tambah Barang (Koordinator)**:
+   - `GET /console/categories` *(daftar kategori aktif & tidak terlarang, selain `GET /public/categories`)*
+   - `GET /console/price-guidelines?category_id=&grade=` *(panduan rentang harga per kategori × grade)*
 1. **Daftar Barang Koordinator (Filter & Paginasi)**: `GET /console/items`
    - Query parameter opsional:
      - `status`: status tunggal (mis. `draft`, `menunggu_review`, `perlu_revisi`, `terbit`, `ditahan`, `terjual`, `ditarik`) atau multi-status dipisah koma (mis. `status=draft,perlu_revisi`).
@@ -216,9 +220,11 @@ Pengajuan donasi barang dari menu **Donasi Barang** di Storefront berisi data ri
    - Field wajib: `donor_uuid`, `category_id`.
    - Field opsional: `village_code` *(otomatis ikut wilayah donatur jika kosong)*, `daerah_id`, `desa_id`, `kelompok_id`, `jalur` (`jual|charity|salurkan`), `charity_program_id`, `grade` (`A|B|C`), `judul`, `keterangan`, `kekurangan`, `weight_g`, `dim_l_cm`, `dim_w_cm`, `dim_h_cm`, `ref_new_price_idr`, `price_idr`, `lokasi_penyimpanan`, `serial_imei`.
    - Kategori terlarang (`MK`) otomatis ditolak `422 FORBIDDEN_CATEGORY`.
-3. **Unggah Media**: `POST /console/media/uploads` (`multipart/form-data`)
-   - Field: `owner_type` (`item|store|store_address|program|fulfillment`), `owner_uuid`, `tipe` (`foto|video`), `file`, `alt?`, `urutan?`, `check_id?`, `durasi_dtk?`, `is_cover?`.
-   - EXIF/GPS otomatis dihapus server. Minimum 4 foto (maks 10), video maks 2 (≤ 60 dtk, ≤ 100 MB).
+3. **Unggah & Hapus Media**:
+   - Unggah: `POST /console/media/uploads` (`multipart/form-data`)
+     - Field: `owner_type` (`item|store|store_address|program|fulfillment`), `owner_uuid`, `tipe` (`foto|video`), `file`, `alt?`, `urutan?`, `check_id?`, `durasi_dtk?`, `is_cover?`.
+     - EXIF/GPS otomatis dihapus server. Minimum 4 foto (maks 10), video maks 2 (≤ 60 dtk, ≤ 100 MB).
+   - **Hapus Media**: `DELETE /console/media/{uuid}` *(otomatis cek kepemilikan koordinator dan update `cover_media_id` jika foto sampul dihapus)*.
 4. **Checklist SOP**:
    - `GET /console/items/{uuid}/sop` — Tampilkan checklist (`U01–U13` + kategori) dan `data.gate_errors[]`.
    - `PUT /console/items/{uuid}/sop/{checkCode}` (`{ "nilai": true, "media_id": null, "teks_keterbukaan": null }`).
@@ -246,11 +252,25 @@ Pengajuan donasi barang dari menu **Donasi Barang** di Storefront berisi data ri
    - Status berubah langsung ke **`diterima`**.
 6. **Komplain**: `GET /console/disputes?status=&per_page=20` dan `POST /console/disputes/{uuid}/messages` (`{ "pesan": "..." }`).
 
-### 2.5 Dompet, Export CSV, Penarikan, & Program Charity
+### 2.5 Dompet, Rekening Bank/KYC, Export CSV, Penarikan, & Program Charity
+- **Rekening Bank & KYC Koordinator**:
+  - `GET /console/kyc` *(mengembalikan `rekening_bank`, `rekening_no`, `rekening_atas_nama`, `dokumen_ref`, `status`, `catatan` — otomatis terdekripsi)*
+  - `PUT /console/kyc` *(juga menerima `POST /console/kyc`)*:
+    ```json
+    {
+      "rekening_bank": "BSI",
+      "rekening_no": "7123456789",
+      "rekening_atas_nama": "Koordinator Barokah",
+      "dokumen_ref": "KTP-3273...",
+      "catatan": "Rekening aktif untuk pencairan"
+    }
+    ```
 - `GET /console/wallet`, `GET /console/wallet/entries`
 - **Export Mutasi Dompet CSV (WAL-07)**: `GET /console/wallet/export?from=YYYY-MM-DD&to=YYYY-MM-DD` *(download file `text/csv`)*.
 - `PATCH /console/wallet/charity-share` (`{ "charity_share_pct": 0..100, "charity_program_id": 1 }`)
-- `POST /console/payouts` (`Idempotency-Key`, `{ "jumlah_idr": 100000 }`)
+- **Riwayat & Pengajuan Penarikan Dana**:
+  - `GET /console/payouts?status=&per_page=20` *(daftar paginasi riwayat pengajuan penarikan koordinator)*
+  - `POST /console/payouts` (`Idempotency-Key`, `{ "jumlah_idr": 100000 }`)
 - `GET /console/programs?per_page=20` *(termasuk `wallet_balance_idr`, `disbursements`, `reports`)*, `POST /console/programs` *(terima `regency_code` / `village_code` langsung)*, `POST /console/programs/{uuid}/disbursements`, `POST /console/programs/{uuid}/reports`.
 
 ---
@@ -274,36 +294,43 @@ Pengajuan donasi barang dari menu **Donasi Barang** di Storefront berisi data ri
   - **Ubah Wilayah / Level / Status (Setelah Terverifikasi)**: `PATCH /admin/coordinators/{uuid}` (`{ "level"?, "status"?, "regency_codes"?, "wilayah_codes"?, "region_ids"?, "alasan"? }`) — otomatis tercatat di `verification_history[]`.
   - **Catat Sanksi**: `POST /admin/coordinators/{uuid}/sanctions` (`{ "tingkat": "ringan|sedang|berat", "jenis", "alasan", "selesai"? }`).
 - **Daftar Toko & Antrean Verifikasi Alamat (`GET /admin/stores?per_page=20`)**:
-  - Setiap baris kini menyertakan field siap tampil untuk kolom **Koordinator**, **Wilayah**, & **Antrean Alamat**:
-    - **`koordinator_nama`**, **`koordinator_email`**, **`koordinator_username`** (fallback otomatis `nama_lengkap` → `name` → `username` → `email`)
+  - Setiap baris menyertakan field siap tampil untuk kolom **Koordinator**, **Wilayah**, & **Antrean Alamat**:
+    - **`koordinator_nama`**, **`koordinator_email`**, **`koordinator_username`** (fallback otomatis `nama_lengkap` → `username` → `email`)
     - **`wilayah_label`** (diambil dari `active_address.area_publik` → `active_address.region.nama` → `latest_address.area_publik` → `latest_address.region.nama` → `coordinator.regions`)
-    - **`latest_address`** & **`pending_address`** (alamat yang berstatus `diajukan`/`dalam_verifikasi`, lengkap dengan `region` & `checks[]`), serta **`items_count`**.
-    - Relasi lengkap `coordinator.user`, `coordinator.regions`, `active_address.region`, dan `addresses[].region` juga selalu dimuat.
+    - **`latest_address`** & **`pending_address`** (alamat yang berstatus `diajukan`/`dalam_verifikasi`, lengkap dengan `region`, `checks[]`, `wilayah_code`, `regency_code`, serta field terdekripsi **`jalan_nomor`**, **`bukti_ref`**, **`kontak_toko`**), serta **`items_count`**.
+    - Relasi lengkap `coordinator.user`, `coordinator.regions` *(tiap region menyertakan `wilayah_code` & `regency_code`)*, `active_address.region`, dan `addresses[].region` juga selalu dimuat.
   - Moderasi toko: `POST /admin/stores/{uuid}/moderate`.
 - Verifikasi Alamat Toko:
   - `POST /admin/store-addresses/{addressUuid}/checks` (`kode`: `V1..V8`, `lulus`: `true|false`, `catatan?`)
   - `POST /admin/store-addresses/{addressUuid}/verify` *(butuh `V1–V7`, plus `V8` untuk Level 1)*
   - `POST /admin/store-addresses/{addressUuid}/reject` (`status`: `perlu_perbaikan|ditolak`, `alasan`)
 
-### 3.2 Antrean Review Barang & Audit Sampling
-- `GET /admin/review/queue`
+### 3.2 Semua Barang, Antrean Review, & Audit Sampling
+- **Semua Barang Lintas Toko/Wilayah**: `GET /admin/items?status=&q=&category_id=&jalur=&grade=&store_uuid=&coordinator_uuid=&per_page=20`
+- `GET /admin/review/queue?per_page=20`
 - `POST /admin/items/{uuid}/review` (`keputusan`: `setuju|revisi|tolak`, `price_idr?`, `special_price_approval?`, `catatan_per_butir?`, `alasan?`)
 - `POST /admin/items/{uuid}/audit` (`hasil`: `lulus|gagal`, `catatan?`)
 
 ### 3.3 Manajemen Voucher, Komplain, Payout, Ledger, Charity, & Laporan CSV
 - **Voucher E-Commerce**:
-  - `GET /admin/vouchers`, `POST /admin/vouchers`, `PATCH /admin/vouchers/{uuid}`, `DELETE /admin/vouchers/{uuid}`
+  - `GET /admin/vouchers?per_page=20`, `POST /admin/vouchers`, `PATCH /admin/vouchers/{uuid}`, `DELETE /admin/vouchers/{uuid}`
 - **Komplain & Payout**:
-  - `GET /admin/disputes?status=&per_page=20` → `POST /admin/disputes/{uuid}/decide`
-  - `GET /admin/payouts` → `POST /admin/payouts/{uuid}/transfer` (`bukti_ref`) / `reject` (`alasan`)
-- **Ledger, Charity, & Export Laporan CSV (WAL-07)**:
+  - `GET /admin/disputes?status=&per_page=20`
+  - **Detail Komplain (beserta Chat & Bukti)**: `GET /admin/disputes/{uuid}` *(mengembalikan `order`, `items`, `buyer`, `coordinator`, `messages[]` beserta `sender` & `media[]`, `bukti_kemas_media`, dan `evidence_media[]`)*
+  - `POST /admin/disputes/{uuid}/decide`
+  - `GET /admin/payouts?per_page=20` → `POST /admin/payouts/{uuid}/transfer` (`bukti_ref`) / `reject` (`alasan`)
+- **Ledger, Charity, Pool Balances, & Export Laporan CSV (WAL-07)**:
   - `GET /admin/ledger/reconciliation` (`balanced === true`), `POST /admin/ledger/adjustments` (`Idempotency-Key`)
   - **Export Penjualan CSV**: `GET /admin/reports/sales/export?from=&to=&status=`
   - **Export Ledger CSV**: `GET /admin/reports/ledger/export?from=&to=`
-  - `GET /admin/programs?status=&per_page=20` → `POST /admin/programs/{uuid}/approve`, `POST /admin/pool/allocate` (`Idempotency-Key`), `POST /admin/disbursements/{uuid}/approve`
-- **Skema Bagi Hasil & Halaman Statis**:
+  - **Program Charity & Pencairan**:
+    - `GET /admin/programs?status=&per_page=20` → `POST /admin/programs/{uuid}/approve` | **`POST /admin/programs/{uuid}/reject`** (`{ "alasan": "..." }`)
+    - **`GET /admin/pool/balances`** *(saldo `global`: `GUARANTEE_RESERVE`, `OPS_PLATFORM`, `GATEWAY_CLEARING`, `CHARITY_POOL`; `regional_pools[]`; dan `program_wallets[]`)*
+    - `POST /admin/pool/allocate` (`Idempotency-Key`)
+    - **`GET /admin/disbursements?status=&program_uuid=&per_page=20`** → `POST /admin/disbursements/{uuid}/approve` | **`POST /admin/disbursements/{uuid}/reject`** (`{ "alasan": "..." }`)
+- **Skema Bagi Hasil, Pengaturan, & Halaman Statis**:
   - `GET /admin/split-schemes`, `POST /admin/split-schemes`, `POST /admin/split-schemes/{uuid}/announce`
-  - `GET /admin/pages`, `PUT /admin/pages`, `GET /admin/config`, `PATCH /admin/config`, `PATCH /admin/settings`, `GET /admin/audit-logs`
+  - `GET /admin/pages`, `PUT /admin/pages`, `GET /admin/config`, `PATCH /admin/config`, **`GET /admin/settings`**, `PATCH /admin/settings`, `GET /admin/audit-logs?per_page=25`
 
 ### 3.3b Pantau & Tugaskan Pengajuan Donasi Barang Lintas Wilayah (Admin)
 Admin (`role_id = 1`) dapat memantau seluruh pengajuan donasi barang dari Storefront lintas wilayah, termasuk pengajuan di wilayah yang **belum memiliki koordinator aktif terdekat** (`assigned_coordinator_id = null`):

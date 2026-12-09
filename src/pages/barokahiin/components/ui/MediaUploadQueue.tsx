@@ -10,6 +10,7 @@ import {
   Upload,
 } from "lucide-react";
 import {
+  deleteConsoleMedia,
   parseBarokahiinError,
   uploadConsoleMedia,
   type BarokahiinMedia,
@@ -64,6 +65,7 @@ export function MediaUploadQueue({
   guideLabel,
   buttonLabel = "Ambil foto atau pilih berkas",
   onUploaded,
+  onRemoved,
 }: {
   ownerType: MediaOwnerType;
   ownerUuid: string;
@@ -73,6 +75,7 @@ export function MediaUploadQueue({
   guideLabel?: string;
   buttonLabel?: string;
   onUploaded: (media: BarokahiinMedia) => void;
+  onRemoved?: (media: BarokahiinMedia) => void;
 }) {
   const [queue, setQueue] = useState<QueueEntry[]>([]);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -193,11 +196,16 @@ export function MediaUploadQueue({
   };
 
   const removeEntry = (localId: string) => {
-    setQueue((prev) => {
-      const target = prev.find((q) => q.localId === localId);
-      if (target) URL.revokeObjectURL(target.previewUrl);
-      return prev.filter((q) => q.localId !== localId);
-    });
+    const target = queue.find((q) => q.localId === localId);
+    if (target) {
+      URL.revokeObjectURL(target.previewUrl);
+      if (target.uploaded?.uuid) {
+        const uploadedMedia = target.uploaded;
+        void deleteConsoleMedia(uploadedMedia.uuid).catch(() => undefined);
+        onRemoved?.(uploadedMedia);
+      }
+    }
+    setQueue((prev) => prev.filter((q) => q.localId !== localId));
   };
 
   return (

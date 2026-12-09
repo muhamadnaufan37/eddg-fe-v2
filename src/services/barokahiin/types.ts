@@ -699,7 +699,23 @@ export interface ConsoleDispute {
   catatan_putusan?: string | null;
   messages?: DisputeMessage[];
   media?: BarokahiinMedia[];
+  evidence_media?: BarokahiinMedia[];
+  bukti_kemas_media?: BarokahiinMedia | null;
+  order?: ConsoleOrder | null;
+  items?: ConsoleOrder["items"];
+  buyer?: { id?: number | string; nama?: string; nama_lengkap?: string; email?: string } | null;
+  coordinator?: { uuid?: string; nama?: string; user?: { nama_lengkap?: string; email?: string } | null } | null;
   created_at?: string;
+}
+
+export interface CoordinatorKyc {
+  rekening_bank?: string | null;
+  rekening_no?: string | null;
+  rekening_atas_nama?: string | null;
+  dokumen_ref?: string | null;
+  status?: string | null;
+  catatan?: string | null;
+  updated_at?: string | null;
 }
 
 // --- Wallet & Payouts ---
@@ -744,11 +760,34 @@ export interface CharityDisbursement {
   uuid: string;
   program_uuid?: string;
   program_judul?: string;
+  program?: { uuid?: string; judul?: string; status?: string } | null;
+  coordinator_name?: string | null;
   jumlah_idr: number;
   keperluan: string;
   status: "diajukan" | "disetujui" | "dicairkan" | "ditolak" | string;
   bukti_ref?: string | null;
+  alasan_tolak?: string | null;
   created_at?: string;
+}
+
+export interface AdminPoolBalances {
+  global?: Record<string, number>;
+  regional_pools?: Array<{
+    region_id?: number | string;
+    region_name?: string;
+    nama?: string;
+    wilayah_code?: string;
+    regency_code?: string;
+    balance_idr?: number;
+    saldo_idr?: number;
+  }>;
+  program_wallets?: Array<{
+    program_uuid?: string;
+    uuid?: string;
+    judul?: string;
+    balance_idr?: number;
+    saldo_idr?: number;
+  }>;
 }
 
 export interface CharityProgram {

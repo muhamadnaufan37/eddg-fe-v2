@@ -14,6 +14,7 @@ import {
   getAdminAuditLogs,
   getAdminConfig,
   getAdminPages,
+  getAdminSettings,
   getAdminSplitSchemes,
   parseBarokahiinError,
   saveAdminPage,
@@ -110,6 +111,29 @@ export default function AdminConfigAndAudit() {
     enabled: subTab === "config",
   });
 
+  const settingsQuery = useQuery({
+    queryKey: ["barokahiin", "admin", "settings"],
+    queryFn: getAdminSettings,
+    enabled: subTab === "config",
+  });
+
+  const [syncedSettings, setSyncedSettings] = useState<
+    Record<string, unknown> | undefined
+  >(undefined);
+
+  if (settingsQuery.data && settingsQuery.data !== syncedSettings) {
+    setSyncedSettings(settingsQuery.data);
+    const s = settingsQuery.data;
+    if (typeof s.show_split_breakdown === "boolean") {
+      setSetShowSplit(s.show_split_breakdown);
+    }
+    if (typeof s.label_anonim === "string") setSetAnonLabel(s.label_anonim);
+    if (typeof s.whatsapp_resmi === "string") setSetWhatsapp(s.whatsapp_resmi);
+    if (typeof s.peringatan_penipuan === "string") {
+      setSetFraudWarning(s.peringatan_penipuan);
+    }
+  }
+
   const auditQuery = useQuery({
     queryKey: ["barokahiin", "admin", "audit-logs", auditSearch, auditPage],
     queryFn: () =>
@@ -203,13 +227,17 @@ export default function AdminConfigAndAudit() {
   });
 
   const saveSettingsMut = useMutation({
-    mutationFn: () =>
-      updateAdminSettings({
+    mutationFn: () => {
+      const payload: Record<string, unknown> = {
         show_split_breakdown: setShowSplit,
-        label_anonim: setAnonLabel.trim() || "Sahabat Berbagi",
-        whatsapp_resmi: setWhatsapp.trim(),
-        peringatan_penipuan: setFraudWarning.trim(),
-      }),
+      };
+      if (setAnonLabel.trim()) payload.label_anonim = setAnonLabel.trim();
+      if (setWhatsapp.trim()) payload.whatsapp_resmi = setWhatsapp.trim();
+      if (setFraudWarning.trim()) {
+        payload.peringatan_penipuan = setFraudWarning.trim();
+      }
+      return updateAdminSettings(payload);
+    },
     onSuccess: () => {
       toast.success("Pengaturan umum berhasil diperbarui");
     },
@@ -711,7 +739,19 @@ export default function AdminConfigAndAudit() {
                 <ConsoleSelect
                   id="pg-key"
                   value={pageKey}
-                  onChange={setPageKey}
+                  onChange={(nextKey) => {
+                    setPageKey(nextKey);
+                    const matched = staticPages.find((p) => p.kunci === nextKey);
+                    if (matched) {
+                      setPageTitle(matched.judul);
+                      setPageBody(matched.isi);
+                      setPagePublished(Boolean(matched.diterbitkan));
+                    } else {
+                      setPageTitle("");
+                      setPageBody("");
+                      setPagePublished(true);
+                    }
+                  }}
                   options={[
                     { value: "cara_kerja", label: "cara_kerja" },
                     { value: "faq", label: "faq" },
@@ -781,7 +821,7 @@ export default function AdminConfigAndAudit() {
                         setPageBody(pg.isi || "");
                         setPagePublished(pg.diterbitkan !== false);
                       }}
-                      className="w-full rounded-xl border p-3 text-left text-sm transition-colors hover:border-[var(--indigo)]"
+                      className="w-full rounded-xl border p-3 text-left text-sm transition-colors hover:border-(--indigo)"
                       style={{
                         borderColor:
                           pageKey === pg.kunci ? "var(--indigo)" : "var(--garis)",

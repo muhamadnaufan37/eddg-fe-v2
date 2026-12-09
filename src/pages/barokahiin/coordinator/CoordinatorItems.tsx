@@ -27,12 +27,15 @@ import {
   addConsoleDonorConsent,
   createConsoleDonor,
   createConsoleItem,
+  getConsoleCategories,
   getConsoleDonors,
   getConsoleItem,
   getConsoleItemSop,
   getConsoleItems,
   getConsoleOrder,
   getConsoleOrders,
+  getConsolePriceGuidelines,
+  getConsolePrograms,
   getConsoleStore,
   parseBarokahiinError,
   republishConsoleItem,
@@ -251,6 +254,64 @@ export default function CoordinatorItems({
     enabled: Boolean(editingItem?.uuid && editorMode === "form"),
   });
 
+  const charityProgramsQuery = useQuery({
+    queryKey: ["barokahiin", "console", "programs", "for-item-charity"],
+    queryFn: () => getConsolePrograms({ per_page: 50 }),
+    enabled: Boolean(editorMode === "form" && form.jalur === "charity"),
+  });
+
+  const approvedCharityPrograms = useMemo(() => {
+    const list = unwrapList(charityProgramsQuery.data).items;
+    return list.filter(
+      (p) => p.status === "disetujui" || p.status === "berjalan",
+    );
+  }, [charityProgramsQuery.data]);
+
+  const categoriesQuery = useQuery({
+    queryKey: ["barokahiin", "console", "categories"],
+    queryFn: getConsoleCategories,
+    staleTime: 1000 * 60 * 15,
+  });
+
+  const priceGuidelinesQuery = useQuery({
+    queryKey: [
+      "barokahiin",
+      "console",
+      "price-guidelines",
+      form.category_id,
+      form.grade,
+    ],
+    queryFn: () =>
+      getConsolePriceGuidelines({
+        category_id: form.category_id || undefined,
+        grade: form.grade,
+      }),
+    enabled: editorMode === "form",
+    staleTime: 1000 * 60 * 10,
+  });
+
+  const liveCategories = useMemo(() => {
+    const list = unwrapList(categoriesQuery.data).items;
+    if (list.length > 0) {
+      return list
+        .filter((c) => c.aktif !== false)
+        .map((c) => ({
+          id: Number(c.id ?? 0) || c.uuid,
+          code: c.kode,
+          nama: c.nama,
+          forbidden: Boolean(c.terlarang),
+          pickupOnly: Boolean(c.aturan?.pickup_only),
+        }));
+    }
+    return ITEM_CATEGORIES_SEED.map((c) => ({
+      id: c.id,
+      code: c.code,
+      nama: c.nama,
+      forbidden: Boolean(c.forbidden),
+      pickupOnly: false,
+    }));
+  }, [categoriesQuery.data]);
+
   const detailQuery = useQuery({
     queryKey: ["barokahiin", "console", "item-detail", detailItem?.uuid],
     queryFn: () => getConsoleItem(detailItem!.uuid),
@@ -320,22 +381,37 @@ export default function CoordinatorItems({
     : storeVerified;
 
   const [appliedPrefill, setAppliedPrefill] = useState<string | null>(null);
-  if (prefillDonorUuid && prefillDonorUuid !== appliedPrefill) {
+  if (
+    prefillDonorUuid &&
+    prefillDonorUuid !== appliedPrefill &&
+    !storeQuery.isLoading
+  ) {
     setAppliedPrefill(prefillDonorUuid);
-    setEditingItem(null);
-    setVersionConflict(false);
-    setForm((prev) => ({ ...emptyDraft, ...prev, donor_uuid: prefillDonorUuid }));
-    setActiveStep(1);
-    setEditorMode("form");
     onClearPrefillDonor?.();
+    if (!canCreateItems) {
+      toast.info(
+        "Lengkapi profil dan verifikasi alamat toko terlebih dahulu sebelum menambah barang.",
+      );
+      onGoToStore?.();
+    } else {
+      setEditingItem(null);
+      setVersionConflict(false);
+      setForm((prev) => ({
+        ...emptyDraft,
+        ...prev,
+        donor_uuid: prefillDonorUuid,
+      }));
+      setActiveStep(1);
+      setEditorMode("form");
+    }
   }
 
   const selectedCategory = useMemo(
     () =>
-      ITEM_CATEGORIES_SEED.find(
+      liveCategories.find(
         (c) => String(c.id) === String(form.category_id),
       ),
-    [form.category_id],
+    [liveCategories, form.category_id],
   );
 
   const forbiddenMatches = useMemo(
@@ -345,12 +421,30 @@ export default function CoordinatorItems({
 
   const guidelineRange = useMemo(() => {
     const ref = Number(form.ref_new_price_idr) || 0;
-    const rule = GRADE_GUIDELINES[form.grade];
+    const apiRules = unwrapList(priceGuidelinesQuery.data).items;
+    const matchedApi =
+      apiRules.find(
+        (g) =>
+          String(g.category_id ?? "") === String(form.category_id) &&
+          g.grade === form.grade,
+      ) ?? apiRules.find((g) => g.category_id === null && g.grade === form.grade);
+
+    const minPct = matchedApi
+      ? matchedApi.min_pct / 100
+      : GRADE_GUIDELINES[form.grade].minPct;
+    const maxPct = matchedApi
+      ? matchedApi.max_pct / 100
+      : GRADE_GUIDELINES[form.grade].maxPct;
     return {
-      min: Math.round((ref * rule.minPct) / 500) * 500,
-      max: Math.round((ref * rule.maxPct) / 500) * 500,
+      min: Math.round((ref * minPct) / 500) * 500,
+      max: Math.round((ref * maxPct) / 500) * 500,
     };
-  }, [form.ref_new_price_idr, form.grade]);
+  }, [
+    form.ref_new_price_idr,
+    form.grade,
+    form.category_id,
+    priceGuidelinesQuery.data,
+  ]);
 
   const priceNum = Number(form.price_idr) || 0;
   const priceBelowMin = priceNum > 0 && priceNum < 15000;
@@ -659,13 +753,26 @@ export default function CoordinatorItems({
               <button
                 type="button"
                 className="brk-btn brk-btn-secondary"
-                onClick={() => {
+                onClick={async () => {
                   setVersionConflict(false);
                   void itemsQuery.refetch();
+                  if (editingItem?.uuid) {
+                    try {
+                      const latest = await getConsoleItem(editingItem.uuid);
+                      if (latest) {
+                        openEditItem(latest);
+                        toast.success(
+                          `Data barang diperbarui ke versi terbaru (v${latest.version ?? "?"})`,
+                        );
+                      }
+                    } catch (err) {
+                      toast.error(parseBarokahiinError(err).message);
+                    }
+                  }
                 }}
               >
                 <RefreshCw className="size-4" aria-hidden="true" />
-                <span>Muat ulang</span>
+                <span>Muat ulang versi terbaru</span>
               </button>
             }
           />
@@ -742,7 +849,8 @@ export default function CoordinatorItems({
                   onChange={(v) =>
                     setForm((prev) => ({ ...prev, category_id: v }))
                   }
-                  options={ITEM_CATEGORIES_SEED.map((c) => ({
+                  loading={categoriesQuery.isLoading}
+                  options={liveCategories.map((c) => ({
                     value: String(c.id),
                     label: `${c.code} - ${c.nama}`,
                   }))}
@@ -775,21 +883,35 @@ export default function CoordinatorItems({
               {form.jalur === "charity" && (
                 <FieldWrapper
                   id="itm-prog"
-                  label="ID Program Charity tujuan"
+                  label="Program Charity tujuan"
                   required
-                  helper="Masukkan ID program Charity yang sudah disetujui Admin."
+                  helper="Pilih program Charity wilayah Anda yang sudah disetujui Admin."
                 >
-                  <input
+                  <ConsoleSelect
                     id="itm-prog"
-                    className="brk-input brk-num"
                     value={form.charity_program_id}
-                    onChange={(e) =>
+                    onChange={(v) =>
                       setForm((prev) => ({
                         ...prev,
-                        charity_program_id: e.target.value,
+                        charity_program_id: v,
                       }))
                     }
-                    placeholder="Contoh: 1"
+                    loading={charityProgramsQuery.isLoading}
+                    disabled={charityProgramsQuery.isLoading}
+                    placeholder={
+                      charityProgramsQuery.isLoading
+                        ? "Memuat program Charity..."
+                        : approvedCharityPrograms.length === 0
+                          ? "Belum ada program Charity disetujui"
+                          : "Pilih program Charity..."
+                    }
+                    options={[
+                      { value: "", label: "Pilih program Charity..." },
+                      ...approvedCharityPrograms.map((p) => ({
+                        value: String(p.id ?? p.uuid),
+                        label: p.judul,
+                      })),
+                    ]}
                   />
                 </FieldWrapper>
               )}
@@ -1282,8 +1404,19 @@ export default function CoordinatorItems({
                     </div>
                     {gateErrors.length === 0 ? (
                       <StatusBadge value="terverifikasi" />
-                    ) : (
+                    ) : editingItem?.status === "perlu_revisi" ? (
                       <StatusBadge value="perlu_revisi" />
+                    ) : (
+                      <span
+                        className="brk-num rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                        style={{
+                          backgroundColor: "var(--kunyit-muda)",
+                          borderColor: "var(--kunyit)",
+                          color: "var(--peringatan-teks)",
+                        }}
+                      >
+                        {gateErrors.length} syarat belum lengkap
+                      </span>
                     )}
                   </div>
 
@@ -1769,10 +1902,21 @@ export default function CoordinatorItems({
               <button
                 type="button"
                 className="brk-btn brk-btn-primary"
-                onClick={openNewItem}
+                onClick={() => {
+                  if (!canCreateItems) {
+                    toast.info(
+                      "Lengkapi profil dan verifikasi alamat toko terlebih dahulu.",
+                    );
+                    onGoToStore?.();
+                    return;
+                  }
+                  openNewItem();
+                }}
               >
                 <Plus className="size-4" aria-hidden="true" />
-                <span>Tambah barang</span>
+                <span>
+                  {canCreateItems ? "Tambah barang" : "Lengkapi profil toko"}
+                </span>
               </button>
             }
           />

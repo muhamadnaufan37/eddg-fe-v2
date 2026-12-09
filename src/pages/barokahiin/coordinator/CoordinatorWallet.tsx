@@ -4,17 +4,22 @@ import {
   ArrowUpRight,
   Download,
   HeartHandshake,
+  Landmark,
   Receipt,
+  Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   createIdempotencyKey,
   exportConsoleWalletCsv,
+  getConsoleKyc,
+  getConsolePayouts,
   getConsolePrograms,
   getConsoleWallet,
   getConsoleWalletEntries,
   parseBarokahiinError,
   requestConsolePayout,
+  saveConsoleKyc,
   updateWalletCharityShare,
 } from "@/services/barokahiin";
 import {
@@ -26,6 +31,7 @@ import {
   FieldWrapper,
   LoadingSkeleton,
   Pager,
+  StatusBadge,
 } from "../components/ui/ConsoleUi";
 import { formatDateId, formatRupiah, unwrapList } from "../components/ui/utils";
 
@@ -49,9 +55,41 @@ export default function CoordinatorWallet() {
   const [exportTo, setExportTo] = useState("");
   const [exportingCsv, setExportingCsv] = useState(false);
 
+  // Payout history filter & page
+  const [payoutStatusFilter, setPayoutStatusFilter] = useState("");
+  const [payoutPage, setPayoutPage] = useState(1);
+
+  // Bank Account / KYC form (GET/PUT /console/kyc)
+  const [rekeningBank, setRekeningBank] = useState("");
+  const [rekeningNo, setRekeningNo] = useState("");
+  const [rekeningAtasNama, setRekeningAtasNama] = useState("");
+  const [dokumenRef, setDokumenRef] = useState("");
+  const [kycCatatan, setKycCatatan] = useState("");
+
   const walletQuery = useQuery({
     queryKey: ["barokahiin", "console", "wallet"],
     queryFn: getConsoleWallet,
+  });
+
+  const kycQuery = useQuery({
+    queryKey: ["barokahiin", "console", "kyc"],
+    queryFn: getConsoleKyc,
+  });
+
+  const payoutsQuery = useQuery({
+    queryKey: [
+      "barokahiin",
+      "console",
+      "payouts",
+      payoutStatusFilter,
+      payoutPage,
+    ],
+    queryFn: () =>
+      getConsolePayouts({
+        status: payoutStatusFilter || undefined,
+        page: payoutPage,
+        per_page: 10,
+      }),
   });
 
   const entriesQuery = useQuery({
@@ -86,6 +124,33 @@ export default function CoordinatorWallet() {
       setCharityProgramId(String(walletQuery.data.charity_program_id));
     }
   }, [walletQuery.data]);
+
+  useEffect(() => {
+    if (!kycQuery.data) return;
+    setRekeningBank(kycQuery.data.rekening_bank ?? "");
+    setRekeningNo(kycQuery.data.rekening_no ?? "");
+    setRekeningAtasNama(kycQuery.data.rekening_atas_nama ?? "");
+    setDokumenRef(kycQuery.data.dokumen_ref ?? "");
+    setKycCatatan(kycQuery.data.catatan ?? "");
+  }, [kycQuery.data]);
+
+  const saveKycMut = useMutation({
+    mutationFn: () =>
+      saveConsoleKyc({
+        rekening_bank: rekeningBank.trim(),
+        rekening_no: rekeningNo.trim(),
+        rekening_atas_nama: rekeningAtasNama.trim(),
+        dokumen_ref: dokumenRef.trim() || undefined,
+        catatan: kycCatatan.trim() || undefined,
+      }),
+    onSuccess: () => {
+      toast.success("Data rekening bank dan KYC berhasil disimpan");
+      void queryClient.invalidateQueries({
+        queryKey: ["barokahiin", "console"],
+      });
+    },
+    onError: (err) => toast.error(parseBarokahiinError(err).message),
+  });
 
   const charityShareMut = useMutation({
     mutationFn: () =>
@@ -135,7 +200,17 @@ export default function CoordinatorWallet() {
   const wallet = walletQuery.data;
   const minPayout = wallet?.min_payout_idr ?? 100000;
   const { items: entries, pagination } = unwrapList(entriesQuery.data);
-  const { items: programs } = unwrapList(programsQuery.data);
+  const { items: payouts, pagination: payoutPagination } = unwrapList(
+    payoutsQuery.data,
+  );
+  const { items: allPrograms } = unwrapList(programsQuery.data);
+  const approvedPrograms = allPrograms.filter(
+    (p) => p.status === "disetujui" || p.status === "berjalan",
+  );
+  const hasBankAccount = Boolean(
+    wallet?.bank_account_masked ||
+      (kycQuery.data?.rekening_bank && kycQuery.data?.rekening_no),
+  );
 
   return (
     <div className="space-y-5">
@@ -157,7 +232,7 @@ export default function CoordinatorWallet() {
           <button
             type="button"
             className="brk-btn brk-btn-primary mt-4 w-full"
-            disabled={(wallet?.available_idr ?? 0) < minPayout}
+            disabled={(wallet?.available_idr ?? 0) < minPayout || !hasBankAccount}
             onClick={() => {
               setPayoutAmount(String(Math.max(minPayout, wallet?.available_idr ?? minPayout)));
               setPayoutIdempotencyKey(createIdempotencyKey("payout"));
@@ -169,6 +244,9 @@ export default function CoordinatorWallet() {
           </button>
           <p className="brk-num mt-2 text-xs" style={{ color: "var(--muted-brk)" }}>
             Minimal penarikan: {formatRupiah(minPayout)}
+            {!hasBankAccount
+              ? " | Lengkapi rekening bank di bawah terlebih dahulu."
+              : ""}
           </p>
         </div>
 
@@ -199,6 +277,193 @@ export default function CoordinatorWallet() {
           </p>
         </div>
       </div>
+
+      {/* Rekening Bank & KYC (GET/PUT /console/kyc) */}
+      <ConsolePanel
+        icon={Landmark}
+        title="Rekening Bank & KYC Pencairan"
+        description="Simpan rekening atas nama Anda sendiri agar Admin Keuangan dapat mentransfer penarikan saldo."
+        action={
+          kycQuery.data?.status ? (
+            <StatusBadge value={kycQuery.data.status} />
+          ) : undefined
+        }
+      >
+        {kycQuery.isLoading ? (
+          <LoadingSkeleton rows={2} />
+        ) : (
+          <form
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (
+                !rekeningBank.trim() ||
+                !rekeningNo.trim() ||
+                !rekeningAtasNama.trim()
+              ) {
+                toast.error(
+                  "Nama bank, nomor rekening, dan nama pemilik rekening wajib diisi.",
+                );
+                return;
+              }
+              saveKycMut.mutate();
+            }}
+          >
+            <FieldWrapper id="kyc-bank" label="Nama Bank / E-Wallet" required>
+              <input
+                id="kyc-bank"
+                className="brk-input"
+                value={rekeningBank}
+                onChange={(e) => setRekeningBank(e.target.value)}
+                placeholder="Contoh: BSI / BCA / BRI"
+                required
+              />
+            </FieldWrapper>
+
+            <FieldWrapper id="kyc-no" label="Nomor rekening" required>
+              <input
+                id="kyc-no"
+                className="brk-input brk-num"
+                value={rekeningNo}
+                onChange={(e) => setRekeningNo(e.target.value)}
+                placeholder="Contoh: 7123456789"
+                required
+              />
+            </FieldWrapper>
+
+            <FieldWrapper
+              id="kyc-holder"
+              label="Atas nama rekening"
+              required
+            >
+              <input
+                id="kyc-holder"
+                className="brk-input"
+                value={rekeningAtasNama}
+                onChange={(e) => setRekeningAtasNama(e.target.value)}
+                placeholder="Sesuai buku tabungan"
+                required
+              />
+            </FieldWrapper>
+
+            <FieldWrapper
+              id="kyc-doc"
+              label="Referensi dokumen KYC (opsional)"
+            >
+              <input
+                id="kyc-doc"
+                className="brk-input"
+                value={dokumenRef}
+                onChange={(e) => setDokumenRef(e.target.value)}
+                placeholder="Contoh: KTP-3273..."
+              />
+            </FieldWrapper>
+
+            <FieldWrapper id="kyc-note" label="Catatan (opsional)">
+              <input
+                id="kyc-note"
+                className="brk-input"
+                value={kycCatatan}
+                onChange={(e) => setKycCatatan(e.target.value)}
+                placeholder="Rekening aktif untuk pencairan"
+              />
+            </FieldWrapper>
+
+            <div className="flex items-end">
+              <button
+                type="submit"
+                className="brk-btn brk-btn-primary w-full"
+                disabled={saveKycMut.isPending}
+              >
+                {saveKycMut.isPending
+                  ? "Menyimpan..."
+                  : "Simpan rekening & KYC"}
+              </button>
+            </div>
+          </form>
+        )}
+      </ConsolePanel>
+
+      {/* Riwayat Penarikan Dana (GET /console/payouts) */}
+      <ConsolePanel
+        icon={Wallet}
+        title="Riwayat Pengajuan Penarikan Dana"
+        description="Pantau status transfer penarikan saldo, referensi bukti transfer, atau alasan penolakan."
+        action={
+          <div className="w-44">
+            <ConsoleSelect
+              value={payoutStatusFilter}
+              onChange={(v) => {
+                setPayoutStatusFilter(v);
+                setPayoutPage(1);
+              }}
+              options={[
+                { value: "", label: "Semua status" },
+                { value: "diajukan", label: "Diajukan" },
+                { value: "diproses", label: "Diproses" },
+                { value: "selesai", label: "Selesai / Ditransfer" },
+                { value: "ditolak", label: "Ditolak" },
+              ]}
+            />
+          </div>
+        }
+      >
+        {payoutsQuery.isLoading ? (
+          <LoadingSkeleton rows={2} />
+        ) : payoutsQuery.error ? (
+          <ErrorBanner
+            message={parseBarokahiinError(payoutsQuery.error).message}
+            onRetry={() => void payoutsQuery.refetch()}
+          />
+        ) : payouts.length === 0 ? (
+          <EmptyState
+            title="Belum ada pengajuan penarikan"
+            description="Riwayat penarikan saldo Anda akan tampil di sini setelah Anda mengajukan penarikan."
+          />
+        ) : (
+          <div className="space-y-2.5">
+            {payouts.map((p) => (
+              <div
+                key={p.uuid}
+                className="flex flex-col gap-2 rounded-xl border p-3.5 text-sm sm:flex-row sm:items-center sm:justify-between"
+                style={{ borderColor: "var(--garis)" }}
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="brk-num font-bold">
+                      {formatRupiah(p.jumlah_idr)}
+                    </span>
+                    <StatusBadge value={p.status} />
+                  </div>
+                  <p className="text-xs" style={{ color: "var(--muted-brk)" }}>
+                    Diajukan: {formatDateId(p.created_at)}
+                    {p.processed_at
+                      ? ` | Diproses: ${formatDateId(p.processed_at)}`
+                      : ""}
+                  </p>
+                  {p.bukti_ref && (
+                    <p
+                      className="text-xs font-medium"
+                      style={{ color: "var(--daun-tua)" }}
+                    >
+                      Bukti transfer: {p.bukti_ref}
+                    </p>
+                  )}
+                  {p.alasan_tolak && (
+                    <p
+                      className="text-xs font-medium"
+                      style={{ color: "var(--bahaya)" }}
+                    >
+                      Alasan ditolak: {p.alasan_tolak}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <Pager pagination={payoutPagination} onChange={setPayoutPage} />
+      </ConsolePanel>
 
       {/* Voluntary charity share from commission */}
       <ConsolePanel
@@ -241,9 +506,9 @@ export default function CoordinatorWallet() {
               placeholder="Pilih program Charity"
               options={[
                 { value: "", label: "Tidak dipilih" },
-                ...programs.map((p) => ({
+                ...approvedPrograms.map((p) => ({
                   value: String(p.id ?? p.uuid),
-                  label: `${p.judul} (${p.status})`,
+                  label: p.judul,
                 })),
               ]}
             />

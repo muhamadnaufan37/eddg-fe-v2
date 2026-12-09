@@ -43,7 +43,10 @@ import CoordinatorWallet from "./coordinator/CoordinatorWallet";
 import CoordinatorCharity from "./coordinator/CoordinatorCharity";
 import CoordinatorGuide from "./coordinator/CoordinatorGuide";
 
-import AdminDashboard, { type AdminTab } from "./admin/AdminDashboard";
+import AdminDashboard, {
+  type AdminNavigateOptions,
+  type AdminTab,
+} from "./admin/AdminDashboard";
 import AdminDonationRequests from "./admin/AdminDonationRequests";
 import AdminReviewQueue from "./admin/AdminReviewQueue";
 import AdminCoordinatorsStores from "./admin/AdminCoordinatorsStores";
@@ -232,6 +235,12 @@ export default function BarokahiinConsolePage() {
 
   const [coordTab, setCoordTab] = useState<CoordinatorTab>("dashboard");
   const [adminTab, setAdminTab] = useState<AdminTab>("dashboard");
+  const [adminFinanceSubTab, setAdminFinanceSubTab] = useState<
+    "payouts" | "ledger" | "disputes"
+  >("payouts");
+  const [adminCoordFilter, setAdminCoordFilter] = useState<
+    "all" | "needs_action" | "pending_coord" | "pending_addr" | "ready"
+  >("all");
   const [prefillDonorUuid, setPrefillDonorUuid] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
@@ -269,6 +278,15 @@ export default function BarokahiinConsolePage() {
 
   const primaryMobileTabs = activeNavList.slice(0, 4);
   const extraMobileTabs = activeNavList.slice(4);
+
+  const handleAdminNavigate = (
+    tab: AdminTab,
+    options?: AdminNavigateOptions,
+  ) => {
+    if (options?.financeSubTab) setAdminFinanceSubTab(options.financeSubTab);
+    if (options?.coordFilter) setAdminCoordFilter(options.coordFilter);
+    setAdminTab(tab);
+  };
 
   const selectTab = (id: string) => {
     if (mode === "coordinator") {
@@ -540,13 +558,23 @@ export default function BarokahiinConsolePage() {
               ) : (
                 <>
                   {adminTab === "dashboard" && (
-                    <AdminDashboard onNavigate={setAdminTab} />
+                    <AdminDashboard onNavigate={handleAdminNavigate} />
                   )}
                   {adminTab === "review" && <AdminReviewQueue />}
                   {adminTab === "donation-requests" && <AdminDonationRequests />}
-                  {adminTab === "coordinators" && <AdminCoordinatorsStores />}
+                  {adminTab === "coordinators" && (
+                    <AdminCoordinatorsStores
+                      key={adminCoordFilter}
+                      initialFilter={adminCoordFilter}
+                    />
+                  )}
                   {adminTab === "vouchers" && <AdminVouchers />}
-                  {adminTab === "finance" && <AdminFinanceDisputes />}
+                  {adminTab === "finance" && (
+                    <AdminFinanceDisputes
+                      key={adminFinanceSubTab}
+                      initialSubTab={adminFinanceSubTab}
+                    />
+                  )}
                   {adminTab === "charity" && <AdminCharity />}
                   {adminTab === "master" && <AdminMasterData />}
                   {adminTab === "config" && <AdminConfigAndAudit />}

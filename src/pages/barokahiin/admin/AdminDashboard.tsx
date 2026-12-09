@@ -29,10 +29,20 @@ export type AdminTab =
   | "config"
   | "security";
 
+export interface AdminNavigateOptions {
+  financeSubTab?: "payouts" | "ledger" | "disputes";
+  coordFilter?:
+    | "all"
+    | "needs_action"
+    | "pending_coord"
+    | "pending_addr"
+    | "ready";
+}
+
 export default function AdminDashboard({
   onNavigate,
 }: {
-  onNavigate: (tab: AdminTab) => void;
+  onNavigate: (tab: AdminTab, options?: AdminNavigateOptions) => void;
 }) {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["barokahiin", "admin", "dashboard"],
@@ -69,6 +79,7 @@ export default function AdminDashboard({
       icon: MapPin,
       actionLabel: "Periksa alamat",
       tab: "coordinators" as AdminTab,
+      options: { coordFilter: "pending_addr" as const },
     },
     {
       title: "Komplain terbuka",
@@ -77,6 +88,7 @@ export default function AdminDashboard({
       icon: MessageSquareWarning,
       actionLabel: "Tinjau komplain",
       tab: "finance" as AdminTab,
+      options: { financeSubTab: "disputes" as const },
     },
     {
       title: "Penarikan menunggu",
@@ -85,6 +97,7 @@ export default function AdminDashboard({
       icon: Wallet,
       actionLabel: "Proses penarikan",
       tab: "finance" as AdminTab,
+      options: { financeSubTab: "payouts" as const },
     },
   ];
 
@@ -99,7 +112,7 @@ export default function AdminDashboard({
             <button
               type="button"
               className="brk-btn brk-btn-danger"
-              onClick={() => onNavigate("finance")}
+              onClick={() => onNavigate("finance", { financeSubTab: "ledger" })}
             >
               Periksa rekonsiliasi
             </button>
@@ -114,7 +127,7 @@ export default function AdminDashboard({
             <button
               type="button"
               className="brk-btn brk-btn-secondary"
-              onClick={() => onNavigate("finance")}
+              onClick={() => onNavigate("finance", { financeSubTab: "ledger" })}
             >
               <Scale className="size-4" aria-hidden="true" />
               <span>Lihat rincian ledger</span>
@@ -159,7 +172,12 @@ export default function AdminDashboard({
               <button
                 type="button"
                 className="brk-btn brk-btn-secondary mt-4 w-full"
-                onClick={() => onNavigate(card.tab)}
+                onClick={() =>
+                  onNavigate(
+                    card.tab,
+                    "options" in card ? card.options : undefined,
+                  )
+                }
               >
                 {card.actionLabel}
               </button>

@@ -175,12 +175,12 @@ export default function CoordinatorDonationRequests({
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold">{donorName}</span>
-                        {req.kode && (
+                        {(req.kode_pengajuan || req.kode) && (
                           <span
                             className="brk-num text-xs font-semibold"
                             style={{ color: "var(--muted-brk)" }}
                           >
-                            ({req.kode})
+                            ({req.kode_pengajuan || req.kode})
                           </span>
                         )}
                         <StatusBadge value={req.status} />
@@ -417,14 +417,18 @@ export default function CoordinatorDonationRequests({
         }}
       >
         <div className="space-y-3">
-          <FieldWrapper id="don-req-status" label="Status pengajuan" required>
+          <FieldWrapper
+            id="don-req-status"
+            label="Status pengajuan"
+            required
+            helper="Untuk menandai barang sudah dijemput/diambil, gunakan tombol Tandai sudah diambil agar data Donatur dan 2 persetujuan wajib otomatis dibuat."
+          >
             <ConsoleSelect
               id="don-req-status"
               value={nextStatus}
               onChange={(v) => setNextStatus(v as DonationRequestStatus)}
               options={[
                 { value: "dijadwalkan", label: "Dijadwalkan jemput" },
-                { value: "diambil", label: "Sudah diambil" },
                 { value: "selesai", label: "Selesai dicatat ke katalog" },
                 { value: "dibatalkan", label: "Dibatalkan" },
               ]}

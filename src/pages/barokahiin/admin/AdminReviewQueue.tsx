@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  getAdminItems,
   getAdminReviewQueue,
   parseBarokahiinError,
   submitAdminItemAudit,
@@ -30,6 +31,7 @@ import {
   StatusBadge,
 } from "../components/ui/ConsoleUi";
 import { formatDateId, formatRupiah, unwrapList } from "../components/ui/utils";
+import { openPreviewModal } from "@/utils/previewUtils";
 
 export default function AdminReviewQueue() {
   const queryClient = useQueryClient();
@@ -121,6 +123,16 @@ export default function AdminReviewQueue() {
     if (!selected || pendingDecision) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       const key = e.key.toLowerCase();
       if (key === "a") {
         e.preventDefault();
@@ -138,6 +150,13 @@ export default function AdminReviewQueue() {
   }, [selected, pendingDecision]);
 
   const { items: queue, pagination } = unwrapList(queueQuery.data);
+
+  const publishedItemsQuery = useQuery({
+    queryKey: ["barokahiin", "admin", "items", "published-for-audit"],
+    queryFn: () => getAdminItems({ status: "terbit", per_page: 50 }),
+    staleTime: 1000 * 60 * 2,
+  });
+  const publishedItems = unwrapList(publishedItemsQuery.data).items;
 
   const selectItem = (item: ConsoleItem) => {
     setSelected(item);
@@ -245,7 +264,40 @@ export default function AdminReviewQueue() {
                     </p>
                     <p className="brk-num text-xs" style={{ color: "var(--muted-brk)" }}>
                       Harga referensi baru: {formatRupiah(selected.ref_new_price_idr)}
+                      {selected.guideline_min_idr && selected.guideline_max_idr
+                        ? ` | Pedoman: ${formatRupiah(selected.guideline_min_idr)} s/d ${formatRupiah(selected.guideline_max_idr)}`
+                        : ""}
                     </p>
+                    <div
+                      className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs"
+                      style={{ color: "var(--muted-brk)" }}
+                    >
+                      {selected.store?.nama && (
+                        <span>
+                          Toko: <strong style={{ color: "var(--tinta)" }}>{selected.store.nama}</strong>
+                        </span>
+                      )}
+                      {selected.category_name && (
+                        <span>
+                          Kategori: <strong style={{ color: "var(--tinta)" }}>{selected.category_name}</strong>
+                        </span>
+                      )}
+                      {selected.jalur && (
+                        <span className="capitalize">
+                          Jalur: <strong style={{ color: "var(--tinta)" }}>{selected.jalur}</strong>
+                        </span>
+                      )}
+                      {selected.weight_g ? (
+                        <span className="brk-num">
+                          Berat: <strong style={{ color: "var(--tinta)" }}>{selected.weight_g} g</strong>
+                        </span>
+                      ) : null}
+                      {selected.dim_l_cm && selected.dim_w_cm && selected.dim_h_cm ? (
+                        <span className="brk-num">
+                          Dimensi: {selected.dim_l_cm}x{selected.dim_w_cm}x{selected.dim_h_cm} cm
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
 
                   {/* Media grid */}
@@ -266,12 +318,20 @@ export default function AdminReviewQueue() {
                             className="aspect-4/5 w-full rounded-lg bg-black object-cover"
                           />
                         ) : (
-                          <img
+                          <button
                             key={m.uuid}
-                            src={m.url}
-                            alt={m.alt || selected.judul}
-                            className="aspect-4/5 w-full rounded-lg object-cover"
-                          />
+                            type="button"
+                            onClick={() => openPreviewModal(m.url)}
+                            aria-label={`Perbesar ${m.alt || selected.judul}`}
+                            className="overflow-hidden rounded-lg border transition-transform hover:scale-[1.02]"
+                            style={{ borderColor: "var(--garis)" }}
+                          >
+                            <img
+                              src={m.url}
+                              alt={m.alt || selected.judul}
+                              className="aspect-4/5 w-full object-cover"
+                            />
+                          </button>
                         ),
                       )
                     )}
@@ -307,7 +367,14 @@ export default function AdminReviewQueue() {
                     {(selected.checkResults || selected.check_results || []).map(
                       (chk) => {
                         const code = chk.code || chk.kode || "";
-                        const ok = Boolean(chk.lulus || chk.nilai === true);
+                        const ok =
+                          chk.lulus !== undefined && chk.lulus !== null
+                            ? Boolean(chk.lulus)
+                            : chk.nilai === true ||
+                              (typeof chk.nilai === "string" &&
+                                chk.nilai.trim() !== "" &&
+                                chk.nilai !== "false") ||
+                              typeof chk.nilai === "number";
                         return (
                           <li
                             key={code}
@@ -449,14 +516,24 @@ export default function AdminReviewQueue() {
             auditMut.mutate();
           }}
         >
-          <FieldWrapper id="audit-uuid" label="UUID barang terbit" required>
-            <input
+          <FieldWrapper id="audit-uuid" label="Barang terbit yang diaudit" required>
+            <ConsoleSelect
               id="audit-uuid"
-              className="brk-input"
               value={auditUuid}
-              onChange={(e) => setAuditUuid(e.target.value)}
-              placeholder="Masukkan UUID barang"
-              required
+              onChange={setAuditUuid}
+              loading={publishedItemsQuery.isLoading}
+              placeholder={
+                publishedItemsQuery.isLoading
+                  ? "Memuat barang terbit..."
+                  : "Cari & pilih barang terbit..."
+              }
+              options={[
+                { value: "", label: "Pilih barang terbit..." },
+                ...publishedItems.map((it) => ({
+                  value: it.uuid,
+                  label: `${it.kode_barang} - ${it.judul} (${formatRupiah(it.price_idr)})`,
+                })),
+              ]}
             />
           </FieldWrapper>
 
@@ -521,6 +598,14 @@ export default function AdminReviewQueue() {
         onCancel={() => setPendingDecision(null)}
         onConfirm={() => {
           if (!pendingDecision) return;
+          if (
+            (pendingDecision === "revisi" || pendingDecision === "tolak") &&
+            !alasan.trim()
+          ) {
+            toast.error("Alasan wajib diisi saat meminta revisi atau menolak barang.");
+            setPendingDecision(null);
+            return;
+          }
           reviewMut.mutate(pendingDecision);
         }}
       />

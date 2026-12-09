@@ -470,9 +470,9 @@ export default function AdminMasterData() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="brk-num font-bold">{c.kode}</span>
                         <span className="font-semibold">{c.nama}</span>
-                        {c.terlarang && <StatusBadge value="ditolak" />}
+                        {c.terlarang && <StatusBadge value="terlarang" />}
                         <StatusBadge
-                          value={c.aktif === false ? "ditarik" : "aktif"}
+                          value={c.aktif === false ? "nonaktif" : "aktif"}
                         />
                       </div>
                       <p
@@ -1084,7 +1084,7 @@ export default function AdminMasterData() {
                           ({sr.berat_min_g}g – {sr.berat_max_g}g)
                         </span>
                         <StatusBadge
-                          value={sr.aktif === false ? "ditarik" : "aktif"}
+                          value={sr.aktif === false ? "nonaktif" : "aktif"}
                         />
                       </div>
                       <p

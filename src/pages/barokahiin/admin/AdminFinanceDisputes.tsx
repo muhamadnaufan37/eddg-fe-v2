@@ -15,6 +15,7 @@ import {
   decideAdminDispute,
   exportAdminLedgerCsv,
   exportAdminSalesCsv,
+  getAdminDisputeDetail,
   getAdminDisputes,
   getAdminLedgerReconciliation,
   getAdminPayouts,
@@ -36,11 +37,16 @@ import {
   StatusBadge,
 } from "../components/ui/ConsoleUi";
 import { formatDateId, formatRupiah, unwrapList } from "../components/ui/utils";
+import { openPreviewModal } from "@/utils/previewUtils";
 
-export default function AdminFinanceDisputes() {
+export default function AdminFinanceDisputes({
+  initialSubTab = "payouts",
+}: {
+  initialSubTab?: "payouts" | "ledger" | "disputes";
+} = {}) {
   const queryClient = useQueryClient();
   const [subTab, setSubTab] = useState<"payouts" | "ledger" | "disputes">(
-    "payouts",
+    initialSubTab,
   );
 
   // Payout modals
@@ -80,9 +86,23 @@ export default function AdminFinanceDisputes() {
     null,
   );
 
+  const [payoutStatusFilter, setPayoutStatusFilter] = useState("");
+  const [payoutPage, setPayoutPage] = useState(1);
+
   const payoutsQuery = useQuery({
-    queryKey: ["barokahiin", "admin", "payouts"],
-    queryFn: () => getAdminPayouts({ per_page: 30 }),
+    queryKey: [
+      "barokahiin",
+      "admin",
+      "payouts",
+      payoutStatusFilter,
+      payoutPage,
+    ],
+    queryFn: () =>
+      getAdminPayouts({
+        status: payoutStatusFilter || undefined,
+        page: payoutPage,
+        per_page: 20,
+      }),
     enabled: subTab === "payouts",
   });
 
@@ -107,6 +127,12 @@ export default function AdminFinanceDisputes() {
         per_page: 20,
       }),
     enabled: subTab === "disputes",
+  });
+
+  const disputeDetailQuery = useQuery({
+    queryKey: ["barokahiin", "admin", "dispute-detail", disputeUuid],
+    queryFn: () => getAdminDisputeDetail(disputeUuid),
+    enabled: Boolean(subTab === "disputes" && disputeUuid),
   });
 
   const handleExport = async (type: "sales" | "ledger") => {
@@ -249,6 +275,24 @@ export default function AdminFinanceDisputes() {
           icon={Wallet}
           title="Antrean penarikan saldo koordinator"
           description="Verifikasi kesesuaian nama rekening dengan identitas koordinator, lakukan transfer, lalu catat referensi bukti transfer."
+          action={
+            <div className="w-44">
+              <ConsoleSelect
+                value={payoutStatusFilter}
+                onChange={(v) => {
+                  setPayoutStatusFilter(v);
+                  setPayoutPage(1);
+                }}
+                options={[
+                  { value: "", label: "Semua status" },
+                  { value: "diajukan", label: "Diajukan" },
+                  { value: "diproses", label: "Diproses" },
+                  { value: "selesai", label: "Selesai / Ditransfer" },
+                  { value: "ditolak", label: "Ditolak" },
+                ]}
+              />
+            </div>
+          }
         >
           {payoutsQuery.isLoading ? (
             <LoadingSkeleton rows={3} />
@@ -326,6 +370,10 @@ export default function AdminFinanceDisputes() {
               ))}
             </div>
           )}
+          <Pager
+            pagination={unwrapList(payoutsQuery.data).pagination}
+            onChange={setPayoutPage}
+          />
         </ConsolePanel>
       )}
 
@@ -491,25 +539,59 @@ export default function AdminFinanceDisputes() {
               }}
             >
               <FieldWrapper id="adj-debit" label="Akun Debit" required>
-                <input
-                  id="adj-debit"
-                  className="brk-input"
-                  value={debitAccount}
-                  onChange={(e) => setDebitAccount(e.target.value)}
-                  placeholder="Contoh: PLATFORM_OPERATIONAL"
-                  required
-                />
+                {reconQuery.data?.accounts &&
+                reconQuery.data.accounts.length > 0 ? (
+                  <ConsoleSelect
+                    id="adj-debit"
+                    value={debitAccount}
+                    onChange={setDebitAccount}
+                    placeholder="Pilih akun debit..."
+                    options={[
+                      { value: "", label: "Pilih akun debit..." },
+                      ...reconQuery.data.accounts.map((acc) => ({
+                        value: acc.account,
+                        label: `${acc.account} (${formatRupiah(acc.balance_idr)})`,
+                      })),
+                    ]}
+                  />
+                ) : (
+                  <input
+                    id="adj-debit"
+                    className="brk-input"
+                    value={debitAccount}
+                    onChange={(e) => setDebitAccount(e.target.value)}
+                    placeholder="Contoh: PLATFORM_OPERATIONAL"
+                    required
+                  />
+                )}
               </FieldWrapper>
 
               <FieldWrapper id="adj-credit" label="Akun Kredit" required>
-                <input
-                  id="adj-credit"
-                  className="brk-input"
-                  value={creditAccount}
-                  onChange={(e) => setCreditAccount(e.target.value)}
-                  placeholder="Contoh: GUARANTEE_FUND"
-                  required
-                />
+                {reconQuery.data?.accounts &&
+                reconQuery.data.accounts.length > 0 ? (
+                  <ConsoleSelect
+                    id="adj-credit"
+                    value={creditAccount}
+                    onChange={setCreditAccount}
+                    placeholder="Pilih akun kredit..."
+                    options={[
+                      { value: "", label: "Pilih akun kredit..." },
+                      ...reconQuery.data.accounts.map((acc) => ({
+                        value: acc.account,
+                        label: `${acc.account} (${formatRupiah(acc.balance_idr)})`,
+                      })),
+                    ]}
+                  />
+                ) : (
+                  <input
+                    id="adj-credit"
+                    className="brk-input"
+                    value={creditAccount}
+                    onChange={(e) => setCreditAccount(e.target.value)}
+                    placeholder="Contoh: GUARANTEE_FUND"
+                    required
+                  />
+                )}
               </FieldWrapper>
 
               <FieldWrapper
@@ -625,18 +707,80 @@ export default function AdminFinanceDisputes() {
                           >
                             Dibuat {formatDateId(d.created_at)}
                             {d.putusan
-                              ? ` · Putusan: ${d.putusan.replaceAll("_", " ")}`
+                              ? ` | Putusan: ${d.putusan.replaceAll("_", " ")}`
                               : ""}
                           </p>
                         </div>
                         <button
                           type="button"
+                          disabled={
+                            d.status === "diputus" || d.status === "selesai"
+                          }
                           className={`brk-btn shrink-0 ${selected ? "brk-btn-primary" : "brk-btn-secondary"}`}
                           onClick={() => setDisputeUuid(d.uuid)}
                         >
-                          {selected ? "Sedang dipilih" : "Pilih untuk putusan"}
+                          {d.status === "diputus" || d.status === "selesai"
+                            ? "Sudah diputus"
+                            : selected
+                              ? "Sedang dipilih"
+                              : "Pilih untuk putusan"}
                         </button>
                       </div>
+
+                      {d.media && d.media.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {d.media.map((m, idx) => (
+                            <button
+                              key={m.uuid || `dm-${idx}`}
+                              type="button"
+                              onClick={() => openPreviewModal(m.url)}
+                              aria-label={`Lihat bukti komplain ${idx + 1}`}
+                              className="overflow-hidden rounded-lg border"
+                              style={{ borderColor: "var(--garis)" }}
+                            >
+                              <img
+                                src={m.thumbnail_url || m.url}
+                                alt={m.alt || `Bukti komplain ${idx + 1}`}
+                                className="size-16 object-cover"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {d.messages && d.messages.length > 0 && (
+                        <div
+                          className="mt-3 space-y-1.5 border-t pt-2.5 text-xs"
+                          style={{ borderColor: "var(--garis)" }}
+                        >
+                          <p
+                            className="font-bold"
+                            style={{ color: "var(--muted-brk)" }}
+                          >
+                            Percakapan ({d.messages.length})
+                          </p>
+                          {d.messages.map((msg, idx) => (
+                            <div
+                              key={msg.id ?? `msg-${idx}`}
+                              className="rounded-lg border px-2.5 py-2"
+                              style={{
+                                backgroundColor: "var(--kertas)",
+                                borderColor: "var(--garis)",
+                              }}
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-bold capitalize">
+                                  {msg.sender_name || msg.sender_role}
+                                </span>
+                                <span style={{ color: "var(--muted-brk)" }}>
+                                  {formatDateId(msg.created_at)}
+                                </span>
+                              </div>
+                              <p className="mt-1">{msg.pesan}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </article>
                   );
                 })}
@@ -648,29 +792,170 @@ export default function AdminFinanceDisputes() {
           <ConsolePanel
             icon={MessageSquareWarning}
             title="Tetapkan putusan komplain"
-          description="Putuskan tolak, refund sebagian, atau refund penuh berdasarkan UUID komplain. Biaya retur karena kelalaian koordinator dipotong dari komisi barang tersebut."
+          description="Pilih salah satu komplain dari daftar di atas untuk menetapkan putusan tolak, refund sebagian, atau refund penuh. Biaya retur karena kelalaian koordinator dipotong dari komisi barang tersebut."
         >
           <form
             className="grid grid-cols-1 gap-4 sm:grid-cols-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (!disputeUuid.trim()) {
-                toast.error("UUID komplain wajib diisi.");
+                toast.error("Pilih komplain dari daftar di atas terlebih dahulu.");
+                return;
+              }
+              if (
+                putusan === "refund_sebagian" &&
+                (!nominalRefund || Number(nominalRefund) <= 0)
+              ) {
+                toast.error("Nominal refund sebagian wajib diisi lebih dari Rp 0.");
                 return;
               }
               setDisputeConfirmOpen(true);
             }}
           >
-            <FieldWrapper id="dsp-uuid" label="UUID komplain" required>
-              <input
-                id="dsp-uuid"
-                className="brk-input"
-                value={disputeUuid}
-                onChange={(e) => setDisputeUuid(e.target.value)}
-                placeholder="Masukkan UUID komplain"
-                required
-              />
-            </FieldWrapper>
+            <div className="sm:col-span-2 space-y-3">
+              {disputeUuid ? (
+                <>
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
+                    style={{
+                      backgroundColor: "var(--indigo-muda)",
+                      borderColor: "var(--indigo)",
+                      color: "var(--indigo)",
+                    }}
+                  >
+                    <span className="font-semibold">
+                      Komplain terpilih:{" "}
+                      {disputeDetailQuery.data?.order?.kode_pesanan ||
+                        disputes.find((d) => d.uuid === disputeUuid)
+                          ?.order_code ||
+                        disputeUuid.slice(0, 8)}
+                    </span>
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => setDisputeUuid("")}
+                    >
+                      Ganti pilihan
+                    </button>
+                  </div>
+
+                  {disputeDetailQuery.isLoading ? (
+                    <LoadingSkeleton rows={2} />
+                  ) : disputeDetailQuery.data ? (
+                    <div
+                      className="space-y-3 rounded-xl border p-3.5 text-xs"
+                      style={{
+                        backgroundColor: "var(--kertas)",
+                        borderColor: "var(--garis)",
+                      }}
+                    >
+                      <div className="flex flex-wrap gap-x-4 gap-y-1">
+                        {disputeDetailQuery.data.order?.total_idr !==
+                          undefined && (
+                          <span>
+                            Total pesanan:{" "}
+                            <strong className="brk-num">
+                              {formatRupiah(
+                                disputeDetailQuery.data.order.total_idr,
+                              )}
+                            </strong>
+                          </span>
+                        )}
+                        {(disputeDetailQuery.data.buyer?.nama_lengkap ||
+                          disputeDetailQuery.data.buyer?.nama) && (
+                          <span>
+                            Pembeli:{" "}
+                            <strong>
+                              {disputeDetailQuery.data.buyer.nama_lengkap ||
+                                disputeDetailQuery.data.buyer.nama}
+                            </strong>
+                          </span>
+                        )}
+                        {(disputeDetailQuery.data.coordinator?.nama ||
+                          disputeDetailQuery.data.coordinator?.user
+                            ?.nama_lengkap) && (
+                          <span>
+                            Koordinator:{" "}
+                            <strong>
+                              {disputeDetailQuery.data.coordinator.nama ||
+                                disputeDetailQuery.data.coordinator.user
+                                  ?.nama_lengkap}
+                            </strong>
+                          </span>
+                        )}
+                      </div>
+
+                      {(() => {
+                        const proofs = [
+                          ...(disputeDetailQuery.data.evidence_media ?? []),
+                          ...(disputeDetailQuery.data.media ?? []),
+                          ...(disputeDetailQuery.data.bukti_kemas_media
+                            ? [disputeDetailQuery.data.bukti_kemas_media]
+                            : []),
+                        ];
+                        if (proofs.length === 0) return null;
+                        return (
+                          <div className="flex flex-wrap gap-2">
+                            {proofs.map((m, idx) => (
+                              <button
+                                key={m.uuid || `ddm-${idx}`}
+                                type="button"
+                                onClick={() => openPreviewModal(m.url)}
+                                className="overflow-hidden rounded-lg border"
+                                style={{ borderColor: "var(--garis)" }}
+                              >
+                                <img
+                                  src={m.thumbnail_url || m.url}
+                                  alt={m.alt || `Bukti ${idx + 1}`}
+                                  className="size-16 object-cover"
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        );
+                      })()}
+
+                      {disputeDetailQuery.data.messages &&
+                        disputeDetailQuery.data.messages.length > 0 && (
+                          <div className="space-y-1.5">
+                            <p
+                              className="font-bold"
+                              style={{ color: "var(--muted-brk)" }}
+                            >
+                              Kronologi percakapan (
+                              {disputeDetailQuery.data.messages.length})
+                            </p>
+                            {disputeDetailQuery.data.messages.map((msg, i) => (
+                              <div
+                                key={msg.id ?? `ddmsg-${i}`}
+                                className="rounded-lg border px-2.5 py-2"
+                                style={{
+                                  backgroundColor: "var(--putih)",
+                                  borderColor: "var(--garis)",
+                                }}
+                              >
+                                <div className="flex justify-between gap-2">
+                                  <span className="font-bold capitalize">
+                                    {msg.sender_name || msg.sender_role}
+                                  </span>
+                                  <span style={{ color: "var(--muted-brk)" }}>
+                                    {formatDateId(msg.created_at)}
+                                  </span>
+                                </div>
+                                <p className="mt-1">{msg.pesan}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <p className="text-xs italic" style={{ color: "var(--muted-brk)" }}>
+                  Belum ada komplain yang dipilih. Klik <strong>Pilih untuk putusan</strong> pada daftar komplain di atas.
+                </p>
+              )}
+            </div>
 
             <FieldWrapper id="dsp-putusan" label="Putusan Admin" required>
               <ConsoleSelect

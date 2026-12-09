@@ -637,14 +637,16 @@ export default function CoordinatorOrders() {
           <ConsolePanel
             icon={Send}
             title="Kirim tanggapan komplain"
-            description="Pilih komplain dari daftar di atas atau masukkan UUID komplain untuk mengirim pesan tanggapan."
+            description="Pilih tombol Tanggapi pada salah satu komplain di daftar atas, lalu tulis tanggapan Anda di bawah."
           >
             <form
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!disputeUuid.trim() || !disputeReply.trim()) {
-                  toast.error("UUID komplain dan pesan tanggapan wajib diisi.");
+                  toast.error(
+                    "Pilih komplain dari daftar di atas dan isi pesan tanggapan terlebih dahulu.",
+                  );
                   return;
                 }
                 replyDisputeMut.mutate({
@@ -653,20 +655,33 @@ export default function CoordinatorOrders() {
                 });
               }}
             >
-              <FieldWrapper
-                id="coord-dispute-uuid"
-                label="UUID komplain"
-                required
-              >
-                <input
-                  id="coord-dispute-uuid"
-                  className="brk-input"
-                  value={disputeUuid}
-                  onChange={(e) => setDisputeUuid(e.target.value)}
-                  placeholder="Pilih dari daftar di atas atau tempel UUID komplain"
-                  required
-                />
-              </FieldWrapper>
+              {disputeUuid ? (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
+                  style={{
+                    backgroundColor: "var(--indigo-muda)",
+                    borderColor: "var(--indigo)",
+                    color: "var(--indigo)",
+                  }}
+                >
+                  <span className="font-semibold">
+                    Komplain terpilih:{" "}
+                    {disputes.find((d) => d.uuid === disputeUuid)?.order_code ||
+                      disputeUuid.slice(0, 8)}
+                  </span>
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => setDisputeUuid("")}
+                  >
+                    Ganti pilihan
+                  </button>
+                </div>
+              ) : (
+                <p className="text-xs italic" style={{ color: "var(--muted-brk)" }}>
+                  Belum ada komplain yang dipilih. Klik tombol <strong>Tanggapi</strong> pada salah satu komplain di atas.
+                </p>
+              )}
 
               <FieldWrapper
                 id="coord-dispute-pesan"
@@ -686,7 +701,7 @@ export default function CoordinatorOrders() {
               <button
                 type="submit"
                 className="brk-btn brk-btn-primary"
-                disabled={replyDisputeMut.isPending}
+                disabled={replyDisputeMut.isPending || !disputeUuid.trim()}
               >
                 <Send className="size-4" aria-hidden="true" />
                 <span>
@@ -768,12 +783,12 @@ export default function CoordinatorOrders() {
                       id="brk-order-detail-title"
                       className="brk-display brk-num text-lg font-bold"
                     >
-                      Pesanan {detailOrder.kode_pesanan}
+                      Pesanan {fullOrder.kode_pesanan}
                     </span>
-                    <StatusBadge value={detailOrder.status} />
+                    <StatusBadge value={fullOrder.status} />
                   </div>
                   <p className="mt-0.5 text-xs" style={{ color: "var(--muted-brk)" }}>
-                    Dibuat {formatDateId(detailOrder.created_at)}, Metode serah:{" "}
+                    Dibuat {formatDateId(fullOrder.created_at)}, Metode serah:{" "}
                     <strong>
                       {serahMode === "ambil" ? "Ambil di toko" : "Kirim kurir"}
                     </strong>
@@ -874,7 +889,7 @@ export default function CoordinatorOrders() {
                 </div>
 
                 {/* Items list */}
-                {detailOrder.items && detailOrder.items.length > 0 && (
+                {fullOrder.items && fullOrder.items.length > 0 && (
                   <div
                     className="rounded-xl border p-4"
                     style={{ borderColor: "var(--garis)" }}
@@ -883,7 +898,7 @@ export default function CoordinatorOrders() {
                       Barang dalam pesanan
                     </p>
                     <ul className="space-y-2.5 text-sm">
-                      {detailOrder.items.map((it) => (
+                      {fullOrder.items.map((it) => (
                         <li
                           key={it.uuid}
                           className="flex items-center justify-between gap-3"
@@ -973,10 +988,10 @@ export default function CoordinatorOrders() {
                             {pickupCode || "Akan muncul saat Siap diambil"}
                           </strong>
                         </p>
-                        {detailOrder.fulfillment?.ambil_deadline && (
+                        {fullOrder.fulfillment?.ambil_deadline && (
                           <p>
                             Batas ambil:{" "}
-                            {formatDateId(detailOrder.fulfillment.ambil_deadline)}
+                            {formatDateId(fullOrder.fulfillment.ambil_deadline)}
                           </p>
                         )}
                       </div>
@@ -1034,17 +1049,17 @@ export default function CoordinatorOrders() {
                   </div>
                   <div className="flex justify-between">
                     <dt style={{ color: "var(--muted-brk)" }}>Ongkir</dt>
-                    <dd className="brk-num">{formatRupiah(detailOrder.shipping_idr)}</dd>
+                    <dd className="brk-num">{formatRupiah(fullOrder.shipping_idr)}</dd>
                   </div>
                   <div className="flex justify-between">
                     <dt style={{ color: "var(--muted-brk)" }}>Biaya kemas</dt>
-                    <dd className="brk-num">{formatRupiah(detailOrder.packaging_idr)}</dd>
+                    <dd className="brk-num">{formatRupiah(fullOrder.packaging_idr)}</dd>
                   </div>
-                  {(detailOrder.rounding_charity_idr ?? 0) > 0 && (
+                  {(fullOrder.rounding_charity_idr ?? 0) > 0 && (
                     <div className="flex justify-between">
                       <dt style={{ color: "var(--daun)" }}>Pembulatan Kebaikan</dt>
                       <dd className="brk-num font-semibold" style={{ color: "var(--daun)" }}>
-                        {formatRupiah(detailOrder.rounding_charity_idr)}
+                        {formatRupiah(fullOrder.rounding_charity_idr)}
                       </dd>
                     </div>
                   )}
@@ -1054,7 +1069,7 @@ export default function CoordinatorOrders() {
                   >
                     <dt>Total dibayar</dt>
                     <dd className="brk-display brk-num">
-                      {formatRupiah(detailOrder.total_idr)}
+                      {formatRupiah(fullOrder.total_idr)}
                     </dd>
                   </div>
                 </dl>

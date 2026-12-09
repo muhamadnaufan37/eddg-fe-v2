@@ -287,7 +287,7 @@ export default function CoordinatorCharity() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!disbProgramUuid.trim() || !disbAmount) {
-                  toast.error("UUID program dan nominal wajib diisi.");
+                  toast.error("Pilih program Charity dan isi nominal pencairan.");
                   return;
                 }
                 disbMut.mutate();
@@ -300,10 +300,15 @@ export default function CoordinatorCharity() {
                   value={disbProgramUuid}
                   onChange={setDisbProgramUuid}
                   placeholder="Pilih program yang disetujui"
-                  options={programs.map((p) => ({
-                    value: p.uuid,
-                    label: `${p.judul} (Saldo ${formatRupiah(p.wallet_balance_idr ?? p.terkumpul_idr)}, ${p.status})`,
-                  }))}
+                  options={programs
+                    .filter(
+                      (p) =>
+                        p.status === "disetujui" || p.status === "berjalan",
+                    )
+                    .map((p) => ({
+                      value: p.uuid,
+                      label: `${p.judul} (Saldo ${formatRupiah(p.wallet_balance_idr ?? p.terkumpul_idr)})`,
+                    }))}
                 />
               </FieldWrapper>
               <FieldWrapper
@@ -353,7 +358,7 @@ export default function CoordinatorCharity() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!reportProgramUuid.trim() || !reportRingkasan.trim()) {
-                  toast.error("UUID program dan ringkasan wajib diisi.");
+                  toast.error("Pilih program Charity dan isi ringkasan laporan.");
                   return;
                 }
                 reportMut.mutate();
@@ -365,10 +370,17 @@ export default function CoordinatorCharity() {
                   value={reportProgramUuid}
                   onChange={setReportProgramUuid}
                   placeholder="Pilih program untuk dilaporkan"
-                  options={programs.map((p) => ({
-                    value: p.uuid,
-                    label: `${p.judul} (${p.status})`,
-                  }))}
+                  options={programs
+                    .filter(
+                      (p) =>
+                        p.status === "disetujui" ||
+                        p.status === "berjalan" ||
+                        p.status === "selesai",
+                    )
+                    .map((p) => ({
+                      value: p.uuid,
+                      label: `${p.judul} (${p.status})`,
+                    }))}
                 />
               </FieldWrapper>
               <FieldWrapper
