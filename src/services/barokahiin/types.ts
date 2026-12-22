@@ -10,6 +10,27 @@ export interface PaginatedList<T> {
   pagination?: PaginationMeta;
 }
 
+export interface ApiPaginatedData<T> {
+  current_page: number;
+  data: T[];
+  first_page_url: string;
+  from: number | null;
+  last_page: number;
+  last_page_url: string;
+  links: Array<{
+    url?: string | null;
+    label: string;
+    page?: number | null;
+    active: boolean;
+  }>;
+  next_page_url: string | null;
+  path: string;
+  per_page: number;
+  prev_page_url: string | null;
+  to: number | null;
+  total: number;
+}
+
 export interface ApiEnvelope<T> {
   success: boolean;
   message?: string;
@@ -83,7 +104,9 @@ export interface StoreAddress {
   region_id: number | string;
   region_name?: string | null;
   area_publik?: string | null;
-  region?: { id?: number | string; nama?: string | null } | null;
+  wilayah_code?: string | null;
+  regency_code?: string | null;
+  region?: { id?: number | string; nama?: string | null; kode_resmi?: string | null } | null;
   kode_pos: string;
   patokan: string;
   lat: number | null;
@@ -163,6 +186,11 @@ export interface CoordinatorStoreDetailAddress {
   rt_rw?: string | null;
   kode_pos?: string | null;
   patokan?: string | null;
+  lat?: number | string | null;
+  lng?: number | string | null;
+  wilayah_code?: string | null;
+  regency_code?: string | null;
+  foto_media_ids?: Array<number | string>;
   bukti_ref?: string | null;
   kontak_toko?: string | null;
   jenis_tempat?: "rumah" | "ruko" | "gudang" | string | null;
@@ -192,8 +220,11 @@ export interface CoordinatorStore {
   uuid: string;
   nama: string;
   slug?: string | null;
+  logo_media_id?: number | null;
+  cover_media_id?: number | null;
   logo_url?: string | null;
   cover_url?: string | null;
+  media?: BarokahiinMedia[];
   deskripsi?: string | null;
   kebijakan_tambahan?: string | null;
   jam_operasional?:
@@ -322,7 +353,10 @@ export interface ConsoleDashboardData {
   } | null;
   store_readiness?: StoreReadiness | null;
   items_by_status: Record<string, number>;
-  orders_to_fulfill: ConsoleOrder[] | number | { items?: ConsoleOrder[]; count?: number };
+  orders_to_fulfill:
+    | ConsoleOrder[]
+    | number
+    | { items?: ConsoleOrder[]; count?: number };
   revision_items?: ConsoleItem[];
   price_suggestions?: PriceSuggestion[];
   wallet: ConsoleWalletSummary;
@@ -361,6 +395,7 @@ export interface ConsoleDonor {
     price_idr?: number | null;
     created_at?: string;
   }>;
+  nama_enc?: string;
   created_at?: string;
 }
 
@@ -483,6 +518,7 @@ export interface PriceSuggestion {
 export interface ConsoleItem {
   uuid: string;
   kode_barang: string;
+  slug?: string | null;
   version?: number;
   donor_uuid?: string;
   donor?: { uuid: string; nama: string } | null;
@@ -491,7 +527,11 @@ export interface ConsoleItem {
   category_name?: string;
   jalur: ItemJalur;
   charity_program_id?: number | string | null;
-  charity_program?: { id?: number | string; uuid?: string; judul: string } | null;
+  charity_program?: {
+    id?: number | string;
+    uuid?: string;
+    judul: string;
+  } | null;
   grade: ItemGrade;
   judul: string;
   keterangan: string;
@@ -511,7 +551,14 @@ export interface ConsoleItem {
   sop_version?: string | number | null;
   alasan_tolak?: string | null;
   revision_notes?: Record<string, string> | null;
+  cover_media_id?: number | null;
   cover_url?: string | null;
+  cover_media?: {
+    id?: number | string;
+    uuid?: string;
+    url?: string | null;
+    alt?: string | null;
+  } | null;
   media?: BarokahiinMedia[];
   check_results?: SopCheckItem[];
   checkResults?: SopCheckItem[];
@@ -550,7 +597,14 @@ export interface SopCheckItem {
   code: string;
   kode?: string;
   pertanyaan: string;
-  tipe_bukti?: "centang" | "foto" | "video" | "teks" | "angka" | "sistem" | string;
+  tipe_bukti?:
+    | "centang"
+    | "foto"
+    | "video"
+    | "teks"
+    | "angka"
+    | "sistem"
+    | string;
   wajib?: boolean;
   tindakan_gagal?: "perbaiki" | "tolak" | "keterbukaan" | string;
   nilai?: boolean | string | number | null;
@@ -677,22 +731,53 @@ export interface ConsoleOrder {
 
 export interface DisputeMessage {
   id?: number | string;
-  sender_role: "pembeli" | "koordinator" | "admin" | string;
+  dispute_id?: number;
+  user_id?: number;
+  sender_role?: "pembeli" | "koordinator" | "admin" | string;
   sender_name?: string;
+  user?: {
+    id?: number;
+    nama_lengkap?: string;
+    username?: string;
+    email?: string;
+  } | null;
+  sender?: {
+    id?: number;
+    nama?: string;
+    username?: string;
+    email?: string;
+  } | null;
   pesan: string;
+  media_ids?: Array<number | string> | null;
   media?: BarokahiinMedia[];
   created_at: string;
 }
 
-export interface ConsoleDispute {
+export interface ConsoleDisputeOrder {
+  id: number;
   uuid: string;
+  kode_pesanan: string;
+  status: string;
+  total_idr: number;
+  store?: { id?: number | string; uuid?: string; nama?: string | null } | null;
+}
+
+export interface ConsoleDispute {
+  id?: number;
+  uuid: string;
+  order_id?: number;
   order_uuid?: string;
   order_code?: string;
-  status: "terbuka" | "ditanggapi" | "diputus" | "selesai" | string;
+  buyer_name?: string | null;
+  store_name?: string | null;
+  coordinator_name?: string | null;
+  status: "dibuka" | "terbuka" | "ditanggapi" | "diputus" | "selesai" | string;
   alasan: string;
+  dibuka_pada?: string | null;
   keterangan?: string | null;
   response_deadline?: string | null;
   putusan?: "tolak" | "refund_sebagian" | "refund_penuh" | null;
+  putusan_oleh?: number | null;
   nominal_refund_idr?: number | null;
   kelalaian_koordinator?: boolean;
   biaya_retur_idr?: number | null;
@@ -701,11 +786,21 @@ export interface ConsoleDispute {
   media?: BarokahiinMedia[];
   evidence_media?: BarokahiinMedia[];
   bukti_kemas_media?: BarokahiinMedia | null;
-  order?: ConsoleOrder | null;
+  order?: ConsoleDisputeOrder | null;
   items?: ConsoleOrder["items"];
-  buyer?: { id?: number | string; nama?: string; nama_lengkap?: string; email?: string } | null;
-  coordinator?: { uuid?: string; nama?: string; user?: { nama_lengkap?: string; email?: string } | null } | null;
+  buyer?: {
+    id?: number | string;
+    nama?: string;
+    nama_lengkap?: string;
+    email?: string;
+  } | null;
+  coordinator?: {
+    uuid?: string;
+    nama?: string;
+    user?: { nama_lengkap?: string; email?: string } | null;
+  } | null;
   created_at?: string;
+  updated_at?: string;
 }
 
 export interface CoordinatorKyc {
@@ -793,6 +888,7 @@ export interface AdminPoolBalances {
 export interface CharityProgram {
   id?: number | string;
   uuid: string;
+  slug?: string | null;
   judul: string;
   tujuan: string;
   penerima_manfaat: string;

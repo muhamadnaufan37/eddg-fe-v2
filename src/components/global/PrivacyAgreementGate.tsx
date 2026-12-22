@@ -9,7 +9,7 @@ import {
 import { THEME_COLORS } from "@/config/theme";
 import { axiosServices } from "@/services/axios";
 
-const buildAgreementKey = (userId?: string, username?: string) =>
+const buildAgreementKey = (userId?: string | number, username?: string) =>
   `privacy-agreement:${userId || username || "unknown"}`;
 
 const PrivacyAgreementGate = () => {

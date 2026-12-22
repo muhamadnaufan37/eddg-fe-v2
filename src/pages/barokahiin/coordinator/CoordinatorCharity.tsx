@@ -29,7 +29,12 @@ import {
   WilayahCascader,
 } from "../components/ui/ConsoleUi";
 import { MediaUploadQueue } from "../components/ui/MediaUploadQueue";
-import { formatDateId, formatRupiah, unwrapList } from "../components/ui/utils";
+import {
+  formatDateId,
+  formatRupiah,
+  getStorefrontUrl,
+  unwrapList,
+} from "../components/ui/utils";
 
 export default function CoordinatorCharity() {
   const queryClient = useQueryClient();
@@ -500,6 +505,24 @@ export default function CoordinatorCharity() {
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    {prog.slug &&
+                      ["disetujui", "berjalan", "selesai", "dilaporkan"].includes(
+                        prog.status,
+                      ) &&
+                      getStorefrontUrl(
+                        `/kegiatan/${encodeURIComponent(prog.slug)}`,
+                      ) && (
+                        <a
+                          href={getStorefrontUrl(
+                            `/kegiatan/${encodeURIComponent(prog.slug)}`,
+                          )!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="brk-btn brk-btn-secondary"
+                        >
+                          <span>Lihat di Storefront</span>
+                        </a>
+                      )}
                     <button
                       type="button"
                       className="brk-btn brk-btn-secondary"

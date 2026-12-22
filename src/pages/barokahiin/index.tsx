@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Database,
+  ExternalLink,
   HeartHandshake,
   LayoutDashboard,
   MoreHorizontal,
@@ -29,6 +30,7 @@ import {
 } from "lucide-react";
 import { getRoleName } from "@/constants/roles";
 import useAuth from "@/hooks/useAuth";
+import { getStorefrontUrl } from "./components/ui/utils";
 import "./components/ui/barokahiin.css";
 
 import CoordinatorDashboard, {
@@ -463,6 +465,17 @@ export default function BarokahiinConsolePage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {getStorefrontUrl() && (
+                  <a
+                    href={getStorefrontUrl()!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="brk-btn brk-btn-secondary"
+                  >
+                    <ExternalLink className="size-4" aria-hidden="true" />
+                    <span>Buka Storefront</span>
+                  </a>
+                )}
                 {mode === "coordinator" && (
                   <button
                     type="button"

@@ -30,7 +30,7 @@ type TAuthContext = {
   isNdaPending: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: (keterangan?: string) => void;
-  setNdaAccepted: (_userId?: string) => void;
+  setNdaAccepted: (_userId?: string | number) => void;
 };
 
 const initialState = {
@@ -81,7 +81,7 @@ export const AuthContextProvider = ({ children }: { children: ReactNode }) => {
     state.user?.status_nda === 0 || String(state.user?.status_nda) === "0",
   );
 
-  const setNdaAccepted = (_userId?: string) => {
+  const setNdaAccepted = (_userId?: string | number) => {
     void _userId;
 
     try {

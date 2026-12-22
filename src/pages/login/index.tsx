@@ -14,16 +14,20 @@ interface LoginFormData {
   password: string;
 }
 
+const STOREFRONT_ORIGIN = String(
+  import.meta.env.VITE_STOREFRONT_URL || "",
+).replace(/\/+$/, "");
+
 const VALIDATION_RULES = {
   username: {
-    required: "Username wajib diisi",
+    required: "Username atau email wajib diisi",
     minLength: {
       value: 3,
-      message: "Username minimal 3 karakter",
+      message: "Username atau email minimal 3 karakter",
     },
     pattern: {
-      value: /^[a-zA-Z0-9_]+$/,
-      message: "Username hanya boleh mengandung huruf, angka, dan underscore",
+      value: /^[a-zA-Z0-9_.@+-]+$/,
+      message: "Masukkan username atau alamat email yang valid",
     },
   },
   password: {
@@ -65,7 +69,7 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center relative overflow-hidden p-5">
+    <div className="min-h-dvh w-full flex items-center justify-center relative overflow-hidden px-5 pt-5 pb-20">
       {/* Animated Background */}
       <div className="absolute inset-0 bg-linear-to-br from-blue-50 via-indigo-50 to-purple-50 dark:from-gray-900 dark:via-indigo-950 dark:to-purple-950 transition-colors duration-500">
         {/* Animated Gradient Overlay */}
@@ -101,7 +105,9 @@ const LoginPage = () => {
           <img
             className="object-cover w-full h-full rounded-xl"
             src="/assets/framer5.svg"
-            alt="Login"
+            alt="Ilustrasi halaman masuk konsol"
+            width={560}
+            height={560}
           />
         </div>
 
@@ -117,16 +123,15 @@ const LoginPage = () => {
               </p>
             </div>
 
-            {/* USERNAME FIELD */}
             <Field data-invalid={!!errors.username}>
-              <FieldLabel htmlFor="username">Username</FieldLabel>
+              <FieldLabel htmlFor="username">Username atau Email</FieldLabel>
               <Input
                 id="username"
                 {...register("username", VALIDATION_RULES.username)}
-                placeholder="Masukkan username"
+                placeholder="Masukkan username atau email"
                 autoComplete="username"
                 disabled={isLoading}
-                className={errors.username ? "border-destructive" : ""}
+                className={`h-11 ${errors.username ? "border-destructive" : ""}`}
               />
               <FieldError errors={[errors.username]} />
             </Field>
@@ -142,13 +147,13 @@ const LoginPage = () => {
                   placeholder="Masukkan kata sandi"
                   autoComplete="current-password"
                   disabled={isLoading}
-                  className={`pr-10 ${errors.password ? "border-destructive" : ""}`}
+                  className={`h-11 pr-12 ${errors.password ? "border-destructive" : ""}`}
                 />
                 <button
                   type="button"
                   onClick={togglePasswordVisibility}
                   disabled={isLoading}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 focus:outline-none disabled:opacity-50 transition-colors duration-200"
+                  className="absolute right-0.5 top-1/2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-gray-500 hover:text-gray-700 focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:opacity-50 dark:text-gray-400 dark:hover:text-gray-300"
                   aria-label={
                     showPassword ? "Sembunyikan password" : "Tampilkan password"
                   }
@@ -163,9 +168,21 @@ const LoginPage = () => {
               <FieldError errors={[errors.password]} />
             </Field>
 
-            <Button type="submit" disabled={isLoading} className="w-full">
+            <Button type="submit" disabled={isLoading} className="w-full min-h-11 cursor-pointer">
               {isLoading ? "Memproses..." : "Masuk"}
             </Button>
+
+            {STOREFRONT_ORIGIN && (
+              <div className="border-t border-gray-200 pt-4 text-center text-xs text-gray-600 dark:border-gray-800 dark:text-gray-400">
+                Ingin melihat katalog publik atau masuk sebagai pembeli?{" "}
+                <a
+                  href={STOREFRONT_ORIGIN}
+                  className="inline-flex min-h-11 items-center font-semibold text-indigo-700 underline-offset-4 hover:underline dark:text-indigo-400"
+                >
+                  Buka Storefront Barokahiin
+                </a>
+              </div>
+            )}
           </form>
         </div>
       </div>

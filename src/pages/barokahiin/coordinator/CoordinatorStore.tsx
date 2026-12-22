@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Award,
+  Camera,
   CheckCircle2,
   Clock,
   Crosshair,
@@ -11,6 +12,7 @@ import {
   PlayCircle,
   ShieldCheck,
   Store,
+  Trash2,
   X,
   XCircle,
 } from "lucide-react";
@@ -18,6 +20,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   EMPTY_WILAYAH,
+  deleteConsoleMedia,
   getConsoleStore,
   getConsoleStoreScore,
   parseBarokahiinError,
@@ -29,6 +32,7 @@ import {
   type FlexibleOperatingHours,
   type WilayahValue,
 } from "@/services/barokahiin";
+import { openPreviewModal } from "@/utils/previewUtils";
 import {
   ConfirmDialog,
   ConsolePanel,
@@ -43,6 +47,7 @@ import {
   WilayahCascader,
 } from "../components/ui/ConsoleUi";
 import { MediaUploadQueue } from "../components/ui/MediaUploadQueue";
+import { StoreMapPreview } from "../components/ui/StoreMapPreview";
 import {
   ADDRESS_CHECKS_SPEC,
   formatDateId,
@@ -743,18 +748,14 @@ export default function CoordinatorStore() {
                   <span className="brk-num">{latestAddress.kontak_toko || "-"}</span>
                 </p>
                 {latestAddress.lat && latestAddress.lng && (
-                  <a
-                    href={`https://www.google.com/maps?q=${latestAddress.lat},${latestAddress.lng}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-semibold underline"
-                    style={{ color: "var(--indigo)" }}
-                  >
-                    <ExternalLink className="size-3.5" aria-hidden="true" />
-                    <span>
-                      Lihat pin peta ({latestAddress.lat}, {latestAddress.lng})
-                    </span>
-                  </a>
+                  <div className="pt-2">
+                    <StoreMapPreview
+                      lat={latestAddress.lat}
+                      lng={latestAddress.lng}
+                      label={store?.nama || "Lokasi Toko"}
+                      height={170}
+                    />
+                  </div>
                 )}
                 {latestAddress.reverify_due_at && (
                   <p className="pt-1 text-xs" style={{ color: "var(--muted-brk)" }}>
@@ -1081,23 +1082,56 @@ export default function CoordinatorStore() {
             description="Alamat lengkap tidak tampil di publik, hanya area Kabupaten/Kota."
           >
             <div
-              className="rounded-xl border p-4"
+              className="overflow-hidden rounded-xl border"
               style={{
                 backgroundColor: "var(--kertas)",
                 borderColor: "var(--garis)",
               }}
             >
+              {store?.cover_url && (
+                <button
+                  type="button"
+                  onClick={() => openPreviewModal(store.cover_url!)}
+                  className="block w-full cursor-pointer overflow-hidden border-b"
+                  style={{ borderColor: "var(--garis)" }}
+                  aria-label="Perbesar foto sampul toko"
+                >
+                  <img
+                    src={store.cover_url}
+                    alt={`Foto sampul ${nama || "toko"}`}
+                    className="h-32 w-full object-cover"
+                  />
+                </button>
+              )}
+              <div className="p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <h3 className="truncate text-lg font-bold">
-                    {nama || "Nama Toko Anda"}
-                  </h3>
-                  <p
-                    className="mt-0.5 text-sm"
-                    style={{ color: "var(--muted-brk)" }}
-                  >
-                    {store?.region_name || "Wilayah penugasan"}
-                  </p>
+                <div className="flex min-w-0 items-center gap-3">
+                  {store?.logo_url && (
+                    <button
+                      type="button"
+                      onClick={() => openPreviewModal(store.logo_url!)}
+                      className="size-12 shrink-0 cursor-pointer overflow-hidden rounded-xl border"
+                      style={{ borderColor: "var(--garis)" }}
+                      aria-label="Perbesar logo toko"
+                    >
+                      <img
+                        src={store.logo_url}
+                        alt={`Logo ${nama || "toko"}`}
+                        className="size-full object-cover"
+                      />
+                    </button>
+                  )}
+                  <div className="min-w-0">
+                    <h3 className="truncate text-lg font-bold">
+                      {nama || "Nama Toko Anda"}
+                    </h3>
+                    <p
+                      className="mt-0.5 text-sm"
+                      style={{ color: "var(--muted-brk)" }}
+                    >
+                      {store?.region_name || "Wilayah penugasan"}
+                    </p>
+                  </div>
                 </div>
                 <LevelBadge level={resolvedLevel} />
               </div>
@@ -1131,8 +1165,160 @@ export default function CoordinatorStore() {
                       : "Toko baru"}
                   </strong>
                 </p>
+                {store?.slug &&
+                  store?.status === "aktif" &&
+                  import.meta.env.VITE_STOREFRONT_URL && (
+                    <div className="pt-2">
+                      <a
+                        href={`${String(import.meta.env.VITE_STOREFRONT_URL).replace(/\/+$/, "")}/toko/${encodeURIComponent(store.slug)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="brk-btn brk-btn-secondary w-full text-xs"
+                      >
+                        <span>Lihat halaman toko di Storefront</span>
+                      </a>
+                    </div>
+                  )}
+              </div>
               </div>
             </div>
+          </ConsolePanel>
+
+          {/* Store Logo & Cover Photo Upload */}
+          <ConsolePanel
+            icon={Camera}
+            title="Foto Toko (Logo dan Sampul)"
+            description="Tambahkan atau perbarui logo serta foto sampul etalase toko Anda di Storefront."
+          >
+            {!store?.uuid ? (
+              <InfoBanner
+                tone="info"
+                title="Simpan profil toko terlebih dahulu"
+                message="Setelah profil toko disimpan, Anda dapat mengunggah logo dan foto sampul toko di sini."
+              />
+            ) : (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div
+                    className="space-y-2 rounded-xl border p-3"
+                    style={{ borderColor: "var(--garis)", backgroundColor: "var(--kertas)" }}
+                  >
+                    <p className="text-xs font-bold">Logo Toko</p>
+                    {store.logo_url ? (
+                      <div className="flex items-center gap-2">
+                        <img
+                          src={store.logo_url}
+                          alt={`Logo ${store.nama}`}
+                          className="size-14 rounded-lg border object-cover"
+                          style={{ borderColor: "var(--garis)" }}
+                        />
+                        {store.logo_media_id && (
+                          <button
+                            type="button"
+                            className="brk-btn brk-btn-danger min-h-9 px-2.5 text-xs"
+                            onClick={async () => {
+                              try {
+                                await updateConsoleStore({ logo_media_id: null });
+                                const logoMedia = store.media?.find(
+                                  (m) => Number(m.id) === Number(store.logo_media_id),
+                                );
+                                if (logoMedia?.uuid) {
+                                  await deleteConsoleMedia(logoMedia.uuid).catch(() => undefined);
+                                }
+                                toast.success("Logo toko dihapus");
+                                void queryClient.invalidateQueries({
+                                  queryKey: ["barokahiin", "console", "store"],
+                                });
+                              } catch (err) {
+                                toast.error(parseBarokahiinError(err).message);
+                              }
+                            }}
+                          >
+                            <Trash2 className="size-3.5" aria-hidden="true" />
+                            <span>Hapus</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs" style={{ color: "var(--muted-brk)" }}>
+                        Belum ada logo toko.
+                      </p>
+                    )}
+                    <MediaUploadQueue
+                      ownerType="store"
+                      ownerUuid={store.uuid}
+                      guideLabel="Logo toko (alt: logo)"
+                      buttonLabel="Unggah logo"
+                      onUploaded={() => {
+                        toast.success("Logo toko diperbarui");
+                        void queryClient.invalidateQueries({
+                          queryKey: ["barokahiin", "console", "store"],
+                        });
+                      }}
+                    />
+                  </div>
+
+                  <div
+                    className="space-y-2 rounded-xl border p-3"
+                    style={{ borderColor: "var(--garis)", backgroundColor: "var(--kertas)" }}
+                  >
+                    <p className="text-xs font-bold">Foto Sampul Toko</p>
+                    {store.cover_url ? (
+                      <div className="space-y-2">
+                        <img
+                          src={store.cover_url}
+                          alt={`Sampul ${store.nama}`}
+                          className="h-20 w-full rounded-lg border object-cover"
+                          style={{ borderColor: "var(--garis)" }}
+                        />
+                        {store.cover_media_id && (
+                          <button
+                            type="button"
+                            className="brk-btn brk-btn-danger min-h-9 px-2.5 text-xs"
+                            onClick={async () => {
+                              try {
+                                await updateConsoleStore({ cover_media_id: null });
+                                const coverMedia = store.media?.find(
+                                  (m) => Number(m.id) === Number(store.cover_media_id),
+                                );
+                                if (coverMedia?.uuid) {
+                                  await deleteConsoleMedia(coverMedia.uuid).catch(() => undefined);
+                                }
+                                toast.success("Foto sampul dihapus");
+                                void queryClient.invalidateQueries({
+                                  queryKey: ["barokahiin", "console", "store"],
+                                });
+                              } catch (err) {
+                                toast.error(parseBarokahiinError(err).message);
+                              }
+                            }}
+                          >
+                            <Trash2 className="size-3.5" aria-hidden="true" />
+                            <span>Hapus sampul</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs" style={{ color: "var(--muted-brk)" }}>
+                        Belum ada foto sampul.
+                      </p>
+                    )}
+                    <MediaUploadQueue
+                      ownerType="store"
+                      ownerUuid={store.uuid}
+                      guideLabel="Sampul etalase toko"
+                      buttonLabel="Unggah sampul"
+                      onUploaded={() => {
+                        toast.success("Foto sampul toko diperbarui");
+                        void queryClient.invalidateQueries({
+                          queryKey: ["barokahiin", "console", "store"],
+                        });
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </ConsolePanel>
 
           {/* Store Score Breakdown */}
@@ -1482,6 +1668,13 @@ export default function CoordinatorStore() {
                       />
                     </FieldWrapper>
                   </div>
+
+                  <StoreMapPreview
+                    lat={lat}
+                    lng={lng}
+                    label={nama || "Pin Peta Toko"}
+                    height={190}
+                  />
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <FieldWrapper id="addr-jenis" label="Jenis tempat" required>

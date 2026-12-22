@@ -1,11 +1,10 @@
 import { ACCOUNT_INITIALISE, IS_LOADING, LOGIN, LOGOUT } from "./actions";
 
 export interface User {
-  // Define the properties of the user object
-  // For example, the user's name and email
   email: string;
-  id: number;
+  id: string | number;
   name: string;
+  nama_lengkap?: string;
   role: string;
   token: string;
   token_expire: string;

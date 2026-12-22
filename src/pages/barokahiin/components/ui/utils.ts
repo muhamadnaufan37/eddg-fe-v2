@@ -5,6 +5,16 @@ import type {
   StoreReadiness,
 } from "@/services/barokahiin";
 
+const RAW_STOREFRONT_URL = String(
+  import.meta.env.VITE_STOREFRONT_URL || "",
+).replace(/\/+$/, "");
+
+export function getStorefrontUrl(path = ""): string | null {
+  if (!RAW_STOREFRONT_URL) return null;
+  if (!path) return RAW_STOREFRONT_URL;
+  return `${RAW_STOREFRONT_URL}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
 export function unwrapStorePayload(
   raw:
     | CoordinatorStore

@@ -647,7 +647,7 @@ export default function AdminFinanceDisputes({
                 }}
                 options={[
                   { value: "", label: "Semua status" },
-                  { value: "terbuka", label: "Terbuka" },
+                  { value: "dibuka", label: "Dibuka" },
                   { value: "ditanggapi", label: "Ditanggapi" },
                   { value: "diputus", label: "Diputus" },
                   { value: "selesai", label: "Selesai" },
@@ -686,13 +686,27 @@ export default function AdminFinanceDisputes({
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="brk-num text-sm font-bold">
-                              {d.order_code || d.uuid}
+                              {d.order_code || d.order?.kode_pesanan || d.uuid}
                             </span>
                             <StatusBadge value={d.status} />
                           </div>
                           <p className="mt-1 text-sm font-semibold">
                             Alasan: {d.alasan}
                           </p>
+                          {(d.buyer_name || d.store_name || d.order?.store?.nama) && (
+                            <p
+                              className="mt-0.5 text-xs"
+                              style={{ color: "var(--muted-brk)" }}
+                            >
+                              {d.buyer_name ? `Pembeli: ${d.buyer_name}` : ""}
+                              {d.buyer_name && (d.store_name || d.order?.store?.nama)
+                                ? " · "
+                                : ""}
+                              {d.store_name || d.order?.store?.nama
+                                ? `Toko: ${d.store_name || d.order?.store?.nama}`
+                                : ""}
+                            </p>
+                          )}
                           {d.keterangan && (
                             <p
                               className="mt-0.5 text-xs"
@@ -705,7 +719,7 @@ export default function AdminFinanceDisputes({
                             className="mt-1 text-xs"
                             style={{ color: "var(--muted-brk)" }}
                           >
-                            Dibuat {formatDateId(d.created_at)}
+                            Dibuka {formatDateId(d.dibuka_pada || d.created_at)}
                             {d.putusan
                               ? ` | Putusan: ${d.putusan.replaceAll("_", " ")}`
                               : ""}
@@ -770,7 +784,10 @@ export default function AdminFinanceDisputes({
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="font-bold capitalize">
-                                  {msg.sender_name || msg.sender_role}
+                                  {msg.sender?.nama ||
+                                    msg.sender_name ||
+                                    msg.sender_role ||
+                                    "Pengguna"}
                                 </span>
                                 <span style={{ color: "var(--muted-brk)" }}>
                                   {formatDateId(msg.created_at)}

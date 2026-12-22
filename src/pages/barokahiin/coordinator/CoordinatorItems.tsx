@@ -18,15 +18,18 @@ import {
   RotateCcw,
   Send,
   Star,
+  Trash2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { openPreviewModal } from "@/utils/previewUtils";
 import {
   EMPTY_WILAYAH,
   addConsoleDonorConsent,
   createConsoleDonor,
   createConsoleItem,
+  deleteConsoleMedia,
   getConsoleCategories,
   getConsoleDonors,
   getConsoleItem,
@@ -75,6 +78,7 @@ import {
   detectForbiddenKeywords,
   formatDateId,
   formatRupiah,
+  getStorefrontUrl,
   unwrapList,
   unwrapStorePayload,
 } from "../components/ui/utils";
@@ -169,7 +173,9 @@ export default function CoordinatorItems({
 
   // SOP per-item disclosure & filter state
   const [onlyPendingSop, setOnlyPendingSop] = useState(false);
-  const [disclosureByCode, setDisclosureByCode] = useState<Record<string, string>>({});
+  const [disclosureByCode, setDisclosureByCode] = useState<
+    Record<string, string>
+  >({});
 
   // Detail modal state
   const [detailItem, setDetailItem] = useState<ConsoleItem | null>(null);
@@ -200,7 +206,9 @@ export default function CoordinatorItems({
     `,
   });
   // Withdraw dialog
-  const [withdrawTarget, setWithdrawTarget] = useState<ConsoleItem | null>(null);
+  const [withdrawTarget, setWithdrawTarget] = useState<ConsoleItem | null>(
+    null,
+  );
   const [withdrawReason, setWithdrawReason] = useState("");
 
   // Auto-save draft locally when creating a new item
@@ -251,6 +259,12 @@ export default function CoordinatorItems({
   const sopQuery = useQuery({
     queryKey: ["barokahiin", "console", "item-sop", editingItem?.uuid],
     queryFn: () => getConsoleItemSop(editingItem!.uuid),
+    enabled: Boolean(editingItem?.uuid && editorMode === "form"),
+  });
+
+  const editItemDetailQuery = useQuery({
+    queryKey: ["barokahiin", "console", "item-detail", editingItem?.uuid],
+    queryFn: () => getConsoleItem(editingItem!.uuid),
     enabled: Boolean(editingItem?.uuid && editorMode === "form"),
   });
 
@@ -368,13 +382,12 @@ export default function CoordinatorItems({
     status === "terbit" ||
     status === "ditarik";
 
-  const { store: unwrappedStore, readiness: storeReadiness } = unwrapStorePayload(
-    storeQuery.data,
-  );
+  const { store: unwrappedStore, readiness: storeReadiness } =
+    unwrapStorePayload(storeQuery.data);
   const storeVerified = Boolean(
     unwrappedStore?.address_verified ||
-      unwrappedStore?.active_address?.status === "terverifikasi" ||
-      unwrappedStore?.status === "aktif",
+    unwrappedStore?.active_address?.status === "terverifikasi" ||
+    unwrappedStore?.status === "aktif",
   );
   const canCreateItems = storeReadiness
     ? storeReadiness.can_create_items
@@ -407,10 +420,7 @@ export default function CoordinatorItems({
   }
 
   const selectedCategory = useMemo(
-    () =>
-      liveCategories.find(
-        (c) => String(c.id) === String(form.category_id),
-      ),
+    () => liveCategories.find((c) => String(c.id) === String(form.category_id)),
     [liveCategories, form.category_id],
   );
 
@@ -427,7 +437,8 @@ export default function CoordinatorItems({
         (g) =>
           String(g.category_id ?? "") === String(form.category_id) &&
           g.grade === form.grade,
-      ) ?? apiRules.find((g) => g.category_id === null && g.grade === form.grade);
+      ) ??
+      apiRules.find((g) => g.category_id === null && g.grade === form.grade);
 
     const minPct = matchedApi
       ? matchedApi.min_pct / 100
@@ -481,9 +492,15 @@ export default function CoordinatorItems({
         regency_code: itemWilayah.regency_code || undefined,
         district_code: itemWilayah.district_code || undefined,
         village_code: itemWilayah.village_code || undefined,
-        daerah_id: itemOrg.daerah_id ? Number(itemOrg.daerah_id) || itemOrg.daerah_id : undefined,
-        desa_id: itemOrg.desa_id ? Number(itemOrg.desa_id) || itemOrg.desa_id : undefined,
-        kelompok_id: itemOrg.kelompok_id ? Number(itemOrg.kelompok_id) || itemOrg.kelompok_id : undefined,
+        daerah_id: itemOrg.daerah_id
+          ? Number(itemOrg.daerah_id) || itemOrg.daerah_id
+          : undefined,
+        desa_id: itemOrg.desa_id
+          ? Number(itemOrg.desa_id) || itemOrg.desa_id
+          : undefined,
+        kelompok_id: itemOrg.kelompok_id
+          ? Number(itemOrg.kelompok_id) || itemOrg.kelompok_id
+          : undefined,
         grade: form.grade,
         judul: form.judul.trim(),
         keterangan: form.keterangan.trim(),
@@ -569,7 +586,10 @@ export default function CoordinatorItems({
 
   const withdrawMut = useMutation({
     mutationFn: () =>
-      withdrawConsoleItem(withdrawTarget!.uuid, withdrawReason.trim() || undefined),
+      withdrawConsoleItem(
+        withdrawTarget!.uuid,
+        withdrawReason.trim() || undefined,
+      ),
     onSuccess: () => {
       setWithdrawTarget(null);
       setWithdrawReason("");
@@ -620,8 +640,12 @@ export default function CoordinatorItems({
 
   const quickConsentMut = useMutation({
     mutationFn: async (donorUuid: string) => {
-      const ref = quickConsentRef.trim() || "Persetujuan langsung saat serah terima";
-      await addConsoleDonorConsent(donorUuid, { jenis: "jual", bukti_ref: ref });
+      const ref =
+        quickConsentRef.trim() || "Persetujuan langsung saat serah terima";
+      await addConsoleDonorConsent(donorUuid, {
+        jenis: "jual",
+        bukti_ref: ref,
+      });
       await addConsoleDonorConsent(donorUuid, {
         jenis: "publikasi_media",
         bukti_ref: ref,
@@ -647,6 +671,11 @@ export default function CoordinatorItems({
   const openEditItem = (item: ConsoleItem) => {
     setEditingItem(item);
     setVersionConflict(false);
+    const rawDefect = (item.kekurangan ?? "").trim();
+    const isNoDefect =
+      /^(tidak ada kekurangan berarti|tidak ada cacat|tidak ada kekurangan)$/i.test(
+        rawDefect,
+      );
     setForm({
       donor_uuid: item.donor_uuid || item.donor?.uuid || "",
       category_id: String(item.category_id ?? "1"),
@@ -657,8 +686,8 @@ export default function CoordinatorItems({
       grade: item.grade ?? "B",
       judul: item.judul ?? "",
       keterangan: item.keterangan ?? "",
-      kekurangan: item.kekurangan ?? "",
-      noDefectConfirmed: false,
+      kekurangan: isNoDefect ? "" : rawDefect,
+      noDefectConfirmed: isNoDefect,
       weight_g: String(item.weight_g ?? 500),
       dim_l_cm: String(item.dim_l_cm ?? 30),
       dim_w_cm: String(item.dim_w_cm ?? 20),
@@ -677,13 +706,20 @@ export default function CoordinatorItems({
   const selectedDonor = donors.find((d) => d.uuid === form.donor_uuid);
   const selectedDonorConsentsOk = Boolean(
     selectedDonor &&
-      (selectedDonor.has_jual_consent ||
-        selectedDonor.consents?.some((c) => c.jenis === "jual")) &&
-      (selectedDonor.has_media_consent ||
-        selectedDonor.consents?.some((c) => c.jenis === "publikasi_media")),
+    (selectedDonor.has_jual_consent ||
+      selectedDonor.consents?.some((c) => c.jenis === "jual")) &&
+    (selectedDonor.has_media_consent ||
+      selectedDonor.consents?.some((c) => c.jenis === "publikasi_media")),
   );
 
   if (editorMode === "form") {
+    const resolvedEditingItem = editItemDetailQuery.data ?? editingItem;
+    const editMediaList = resolvedEditingItem?.media ?? [];
+    const editCoverUrl =
+      resolvedEditingItem?.cover_url ||
+      resolvedEditingItem?.cover_media?.url ||
+      editMediaList.find((m) => m.tipe === "foto")?.url ||
+      null;
     const sopChecks: SopCheckItem[] = sopQuery.data?.checks ?? [];
     const gateErrors = sopQuery.data?.gate_errors ?? [];
     const passedCount =
@@ -707,7 +743,8 @@ export default function CoordinatorItems({
                 : "Tambah barang kurasi baru"}
             </h2>
             <p className="text-sm" style={{ color: "var(--muted-brk)" }}>
-              Draf tersimpan otomatis di perangkat agar data tidak hilang saat koneksi terputus.
+              Draf tersimpan otomatis di perangkat agar data tidak hilang saat
+              koneksi terputus.
             </p>
           </div>
           <button
@@ -797,8 +834,7 @@ export default function CoordinatorItems({
               style={{
                 backgroundColor:
                   activeStep === s.step ? "var(--indigo-btn)" : "var(--putih)",
-                color:
-                  activeStep === s.step ? "#ffffff" : "var(--tinta)",
+                color: activeStep === s.step ? "#ffffff" : "var(--tinta)",
                 borderColor:
                   activeStep === s.step ? "var(--indigo-btn)" : "var(--garis)",
               }}
@@ -826,7 +862,10 @@ export default function CoordinatorItems({
                     placeholder="Pilih donatur wilayah"
                     options={[
                       { value: "", label: "Pilih donatur wilayah" },
-                      ...donors.map((d) => ({ value: d.uuid, label: d.nama })),
+                      ...donors.map((d: any) => ({
+                        value: d.uuid,
+                        label: d.nama_enc,
+                      })),
                     ]}
                   />
                 </FieldWrapper>
@@ -837,7 +876,9 @@ export default function CoordinatorItems({
                 >
                   <Plus className="size-3.5" aria-hidden="true" />
                   <span>
-                    {quickDonorOpen ? "Tutup tambah cepat" : "Tambah donatur cepat"}
+                    {quickDonorOpen
+                      ? "Tutup tambah cepat"
+                      : "Tambah donatur cepat"}
                   </span>
                 </button>
               </div>
@@ -870,7 +911,10 @@ export default function CoordinatorItems({
                     setForm((prev) => ({ ...prev, jalur: v as ItemJalur }))
                   }
                   options={[
-                    { value: "jual", label: "Jual reguler (bagi hasil 40/30/25/5)" },
+                    {
+                      value: "jual",
+                      label: "Jual reguler (bagi hasil 40/30/25/5)",
+                    },
                     {
                       value: "charity",
                       label: "Barang Charity (95% program / 5% jaminan)",
@@ -946,7 +990,10 @@ export default function CoordinatorItems({
                     />
                   </FieldWrapper>
                 </div>
-                <FieldWrapper label="Wilayah donatur (sampai Kelurahan/Desa)" required>
+                <FieldWrapper
+                  label="Wilayah donatur (sampai Kelurahan/Desa)"
+                  required
+                >
                   <WilayahCascader
                     value={qdWilayah}
                     onChange={setQdWilayah}
@@ -964,7 +1011,9 @@ export default function CoordinatorItems({
                   }
                   onClick={() => quickDonorMut.mutate()}
                 >
-                  {quickDonorMut.isPending ? "Menyimpan..." : "Simpan dan pilih donatur"}
+                  {quickDonorMut.isPending
+                    ? "Menyimpan..."
+                    : "Simpan dan pilih donatur"}
                 </button>
               </div>
             )}
@@ -977,11 +1026,18 @@ export default function CoordinatorItems({
                   borderColor: "var(--kunyit)",
                 }}
               >
-                <p className="text-sm font-bold" style={{ color: "var(--peringatan-teks)" }}>
+                <p
+                  className="text-sm font-bold"
+                  style={{ color: "var(--peringatan-teks)" }}
+                >
                   Persetujuan donatur ({selectedDonor.nama}) belum lengkap
                 </p>
-                <p className="text-xs" style={{ color: "var(--peringatan-teks)" }}>
-                  Barang tidak bisa diajukan review tanpa persetujuan jual dan publikasi media (U01). Catat keduanya langsung di sini:
+                <p
+                  className="text-xs"
+                  style={{ color: "var(--peringatan-teks)" }}
+                >
+                  Barang tidak bisa diajukan review tanpa persetujuan jual dan
+                  publikasi media dari donatur. Catat keduanya langsung di sini:
                 </p>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input
@@ -1015,7 +1071,9 @@ export default function CoordinatorItems({
                   Wilayah barang dan organisasi (opsional)
                 </p>
                 <p className="text-xs" style={{ color: "var(--muted-brk)" }}>
-                  Jika wilayah administratif dikosongkan, otomatis mengikuti wilayah donatur. Isi daerah/desa/kelompok agar barang tampil pada filter organisasi.
+                  Jika wilayah administratif dikosongkan, otomatis mengikuti
+                  wilayah donatur. Isi daerah/desa/kelompok agar barang tampil
+                  pada filter organisasi.
                 </p>
               </div>
               <WilayahCascader
@@ -1075,7 +1133,11 @@ export default function CoordinatorItems({
                   />
                 </FieldWrapper>
 
-                <FieldWrapper id="itm-grade" label="Grade kondisi baku" required>
+                <FieldWrapper
+                  id="itm-grade"
+                  label="Grade kondisi baku"
+                  required
+                >
                   <ConsoleSelect
                     id="itm-grade"
                     value={form.grade}
@@ -1136,7 +1198,9 @@ export default function CoordinatorItems({
                     }
                     className="size-4"
                   />
-                  <span>Tidak ada kekurangan berarti (dinyatakan eksplisit)</span>
+                  <span>
+                    Tidak ada kekurangan berarti (dinyatakan eksplisit)
+                  </span>
                 </label>
                 {!form.noDefectConfirmed && (
                   <textarea
@@ -1341,11 +1405,20 @@ export default function CoordinatorItems({
                   borderColor: "var(--garis)",
                 }}
               >
-                <p className="text-sm font-bold">Panduan sudut foto wajib (U06)</p>
-                <ul className="mt-2 grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2" style={{ color: "var(--muted-brk)" }}>
+                <p className="text-sm font-bold">
+                  Panduan sudut foto wajib (U06)
+                </p>
+                <ul
+                  className="mt-2 grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2"
+                  style={{ color: "var(--muted-brk)" }}
+                >
                   {PHOTO_ANGLE_GUIDES.map((g) => (
                     <li key={g} className="flex items-center gap-1.5">
-                      <CheckCircle2 className="size-3.5 shrink-0" style={{ color: "var(--indigo)" }} aria-hidden="true" />
+                      <CheckCircle2
+                        className="size-3.5 shrink-0"
+                        style={{ color: "var(--indigo)" }}
+                        aria-hidden="true"
+                      />
                       <span>{g}</span>
                     </li>
                   ))}
@@ -1367,9 +1440,142 @@ export default function CoordinatorItems({
                           editingItem?.uuid,
                         ],
                       });
+                      void queryClient.invalidateQueries({
+                        queryKey: [
+                          "barokahiin",
+                          "console",
+                          "item-detail",
+                          editingItem?.uuid,
+                        ],
+                      });
+                      void queryClient.invalidateQueries({
+                        queryKey: ["barokahiin", "console", "items"],
+                      });
                     }}
                   />
                 </div>
+
+                {editMediaList.length > 0 && (
+                  <div className="mt-4 border-t pt-4" style={{ borderColor: "var(--garis)" }}>
+                    <p className="mb-2 text-xs font-bold">
+                      Foto &amp; Video Produk Terunggah ({editMediaList.length})
+                    </p>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {editMediaList.map((m) => {
+                        const isCover =
+                          Boolean(m.is_cover) ||
+                          (resolvedEditingItem?.cover_media_id !== undefined &&
+                            resolvedEditingItem?.cover_media_id !== null &&
+                            Number(resolvedEditingItem.cover_media_id) === Number(m.id));
+                        return (
+                          <div
+                            key={m.uuid}
+                            className="overflow-hidden rounded-lg border p-1.5"
+                            style={{
+                              backgroundColor: "var(--putih)",
+                              borderColor: isCover ? "var(--indigo)" : "var(--garis)",
+                            }}
+                          >
+                            {m.tipe === "video" ? (
+                              <video
+                                src={m.url}
+                                controls
+                                preload="metadata"
+                                className="aspect-4/3 w-full rounded bg-black object-cover"
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => openPreviewModal(m.url)}
+                                className="block w-full cursor-pointer overflow-hidden rounded"
+                                aria-label={`Perbesar ${m.alt || form.judul || "foto barang"}`}
+                              >
+                                <img
+                                  src={m.url}
+                                  alt={m.alt || form.judul || "Foto barang"}
+                                  className="aspect-4/3 w-full object-cover"
+                                />
+                              </button>
+                            )}
+                            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1">
+                              {m.tipe === "foto" && m.id && editingItem ? (
+                                isCover ? (
+                                  <span
+                                    className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                                    style={{
+                                      backgroundColor: "var(--indigo-muda)",
+                                      color: "var(--indigo)",
+                                    }}
+                                  >
+                                    Sampul utama
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="cursor-pointer text-[11px] font-semibold underline"
+                                    style={{ color: "var(--indigo)" }}
+                                    onClick={async () => {
+                                      try {
+                                        const updated = await updateConsoleItem(
+                                          editingItem.uuid,
+                                          {
+                                            version: resolvedEditingItem?.version ?? editingItem.version ?? 1,
+                                            cover_media_id: Number(m.id),
+                                          },
+                                        );
+                                        setEditingItem(updated);
+                                        toast.success("Foto sampul diperbarui");
+                                        void queryClient.invalidateQueries({
+                                          queryKey: ["barokahiin", "console", "item-detail", editingItem.uuid],
+                                        });
+                                        void queryClient.invalidateQueries({
+                                          queryKey: ["barokahiin", "console", "items"],
+                                        });
+                                      } catch (err) {
+                                        toast.error(parseBarokahiinError(err).message);
+                                      }
+                                    }}
+                                  >
+                                    Jadikan sampul
+                                  </button>
+                                )
+                              ) : (
+                                <span className="text-[10px] uppercase" style={{ color: "var(--muted-brk)" }}>
+                                  {m.tipe}
+                                </span>
+                              )}
+
+                              <button
+                                type="button"
+                                aria-label="Hapus media ini"
+                                className="inline-flex size-7 cursor-pointer items-center justify-center rounded text-red-600 hover:bg-red-50"
+                                onClick={async () => {
+                                  try {
+                                    await deleteConsoleMedia(m.uuid);
+                                    toast.success("Media dihapus");
+                                    void queryClient.invalidateQueries({
+                                      queryKey: ["barokahiin", "console", "item-detail", editingItem?.uuid],
+                                    });
+                                    void queryClient.invalidateQueries({
+                                      queryKey: ["barokahiin", "console", "item-sop", editingItem?.uuid],
+                                    });
+                                    void queryClient.invalidateQueries({
+                                      queryKey: ["barokahiin", "console", "items"],
+                                    });
+                                  } catch (err) {
+                                    toast.error(parseBarokahiinError(err).message);
+                                  }
+                                }}
+                              >
+                                <Trash2 className="size-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {!editingItem ? (
@@ -1387,36 +1593,57 @@ export default function CoordinatorItems({
                 />
               ) : (
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <p className="brk-num text-sm font-bold">
-                        Progres SOP: {passedCount} dari {sopChecks.length} butir lulus
-                      </p>
-                      <label className="flex min-h-9 cursor-pointer items-center gap-1.5 text-xs font-semibold">
-                        <input
-                          type="checkbox"
-                          checked={onlyPendingSop}
-                          onChange={(e) => setOnlyPendingSop(e.target.checked)}
-                          className="size-4"
-                        />
-                        <span>Tampilkan yang belum lulus saja</span>
-                      </label>
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <p className="brk-num text-sm font-bold">
+                          Progres Pemeriksaan Kelayakan: {passedCount} dari{" "}
+                          {sopChecks.length} butir selesai
+                        </p>
+                        <label className="flex min-h-9 cursor-pointer items-center gap-1.5 text-xs font-semibold">
+                          <input
+                            type="checkbox"
+                            checked={onlyPendingSop}
+                            onChange={(e) => setOnlyPendingSop(e.target.checked)}
+                            className="size-4"
+                          />
+                          <span>Tampilkan yang belum selesai saja</span>
+                        </label>
+                      </div>
+                      {gateErrors.length === 0 ? (
+                        <StatusBadge value="terverifikasi" />
+                      ) : editingItem?.status === "perlu_revisi" ? (
+                        <StatusBadge value="perlu_revisi" />
+                      ) : (
+                        <span
+                          className="brk-num rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                          style={{
+                            backgroundColor: "var(--kunyit-muda)",
+                            borderColor: "var(--kunyit)",
+                            color: "var(--peringatan-teks)",
+                          }}
+                        >
+                          {gateErrors.length} syarat belum lengkap
+                        </span>
+                      )}
                     </div>
-                    {gateErrors.length === 0 ? (
-                      <StatusBadge value="terverifikasi" />
-                    ) : editingItem?.status === "perlu_revisi" ? (
-                      <StatusBadge value="perlu_revisi" />
-                    ) : (
-                      <span
-                        className="brk-num rounded-full border px-2.5 py-0.5 text-xs font-semibold"
-                        style={{
-                          backgroundColor: "var(--kunyit-muda)",
-                          borderColor: "var(--kunyit)",
-                          color: "var(--peringatan-teks)",
-                        }}
+                    {sopChecks.length > 0 && (
+                      <div
+                        className="h-2 w-full overflow-hidden rounded-full"
+                        style={{ backgroundColor: "var(--garis)" }}
+                        aria-hidden="true"
                       >
-                        {gateErrors.length} syarat belum lengkap
-                      </span>
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width: `${Math.round((passedCount / sopChecks.length) * 100)}%`,
+                            backgroundColor:
+                              passedCount === sopChecks.length
+                                ? "var(--daun)"
+                                : "var(--indigo)",
+                          }}
+                        />
+                      </div>
                     )}
                   </div>
 
@@ -1447,12 +1674,17 @@ export default function CoordinatorItems({
                           ? !(chk.lulus || chk.nilai === true)
                           : true,
                       )
-                      .map((chk) => {
+                      .map((chk, sopIdx) => {
                         const code = chk.code || chk.kode || "";
-                        const isPassed = Boolean(chk.lulus || chk.nilai === true);
+                        const isPassed = Boolean(
+                          chk.lulus || chk.nilai === true,
+                        );
                         const needsMedia =
                           chk.tipe_bukti === "foto" ||
                           chk.tipe_bukti === "video";
+                        const hasUploadedMedia = Boolean(
+                          chk.media_id || chk.media_url,
+                        );
                         return (
                           <li
                             key={code}
@@ -1465,9 +1697,33 @@ export default function CoordinatorItems({
                           >
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                               <div className="min-w-0">
-                                <p className="text-sm font-bold">
-                                  {code}: {chk.pertanyaan}
-                                </p>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span
+                                    className="brk-num inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-xs font-bold text-white"
+                                    style={{
+                                      backgroundColor: isPassed
+                                        ? "var(--daun)"
+                                        : "var(--indigo)",
+                                    }}
+                                  >
+                                    {sopIdx + 1}
+                                  </span>
+                                  <p className="text-sm font-bold">
+                                    {chk.pertanyaan ||
+                                      "Pemeriksaan kondisi & kelayakan barang"}
+                                  </p>
+                                  {hasUploadedMedia && (
+                                    <span
+                                      className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                      style={{
+                                        backgroundColor: "var(--daun-muda)",
+                                        color: "var(--daun)",
+                                      }}
+                                    >
+                                      Bukti terunggah ✓
+                                    </span>
+                                  )}
+                                </div>
                                 {chk.catatan_reviewer && (
                                   <p
                                     className="mt-1 text-xs font-semibold"
@@ -1495,11 +1751,17 @@ export default function CoordinatorItems({
                                       checkCode: code,
                                       nilai: true,
                                       mediaId: chk.media_id,
-                                      teks: disclosureByCode[code] || chk.teks_keterbukaan || null,
+                                      teks:
+                                        disclosureByCode[code] ||
+                                        chk.teks_keterbukaan ||
+                                        null,
                                     })
                                   }
                                 >
-                                  <CheckCircle2 className="size-4" aria-hidden="true" />
+                                  <CheckCircle2
+                                    className="size-4"
+                                    aria-hidden="true"
+                                  />
                                   <span>Lulus</span>
                                 </button>
                                 <button
@@ -1510,7 +1772,10 @@ export default function CoordinatorItems({
                                     updateSopMut.mutate({
                                       checkCode: code,
                                       nilai: false,
-                                      teks: disclosureByCode[code] || chk.teks_keterbukaan || null,
+                                      teks:
+                                        disclosureByCode[code] ||
+                                        chk.teks_keterbukaan ||
+                                        null,
                                     })
                                   }
                                 >
@@ -1534,9 +1799,13 @@ export default function CoordinatorItems({
                                   checkId={chk.id ?? code}
                                   guideLabel={
                                     chk.panduan_sudut ||
-                                    `Unggah bukti ${chk.tipe_bukti} untuk butir ${code}.`
+                                    `Unggah bukti ${chk.tipe_bukti === "video" ? "video" : "foto"} untuk pemeriksaan butir ${sopIdx + 1}.`
                                   }
-                                  buttonLabel={`Ambil ${chk.tipe_bukti} (${code})`}
+                                  buttonLabel={
+                                    chk.tipe_bukti === "video"
+                                      ? "Unggah Video Bukti"
+                                      : "Unggah Foto Bukti"
+                                  }
                                   onUploaded={(media) => {
                                     updateSopMut.mutate({
                                       checkCode: code,
@@ -1651,6 +1920,44 @@ export default function CoordinatorItems({
                 <h3 className="mt-3 text-xl font-bold">
                   {form.judul || "Judul barang"}
                 </h3>
+                {editCoverUrl && (
+                  <div className="mt-3 space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => openPreviewModal(editCoverUrl)}
+                      className="block w-full cursor-pointer overflow-hidden rounded-xl border"
+                      style={{ borderColor: "var(--garis)" }}
+                    >
+                      <img
+                        src={editCoverUrl}
+                        alt={form.judul || "Foto produk"}
+                        className="h-52 w-full object-cover"
+                      />
+                    </button>
+                    {editMediaList.length > 1 && (
+                      <div className="flex flex-wrap gap-2">
+                        {editMediaList
+                          .filter((m) => m.tipe === "foto")
+                          .slice(0, 6)
+                          .map((m) => (
+                            <button
+                              key={m.uuid}
+                              type="button"
+                              onClick={() => openPreviewModal(m.url)}
+                              className="size-14 cursor-pointer overflow-hidden rounded-lg border"
+                              style={{ borderColor: "var(--garis)" }}
+                            >
+                              <img
+                                src={m.url}
+                                alt={m.alt || form.judul || "Foto produk"}
+                                className="size-full object-cover"
+                              />
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                )}
                 <p
                   className="brk-display brk-num mt-1 text-2xl font-bold"
                   style={{ color: "var(--indigo)" }}
@@ -1665,7 +1972,10 @@ export default function CoordinatorItems({
                     borderColor: "var(--garis)",
                   }}
                 >
-                  <p className="text-xs font-bold" style={{ color: "var(--muted-brk)" }}>
+                  <p
+                    className="text-xs font-bold"
+                    style={{ color: "var(--muted-brk)" }}
+                  >
                     Kekurangan (ditampilkan setara ke pembeli)
                   </p>
                   <p className="mt-1 text-sm">
@@ -1676,7 +1986,10 @@ export default function CoordinatorItems({
                 </div>
 
                 <div className="mt-3">
-                  <p className="text-xs font-bold" style={{ color: "var(--muted-brk)" }}>
+                  <p
+                    className="text-xs font-bold"
+                    style={{ color: "var(--muted-brk)" }}
+                  >
                     Keterangan
                   </p>
                   <p className="mt-1 text-sm">
@@ -1694,17 +2007,29 @@ export default function CoordinatorItems({
                   <ul className="mt-2 space-y-2 text-xs">
                     <li className="flex items-center gap-2">
                       {storeVerified ? (
-                        <CheckCircle2 className="size-4" style={{ color: "var(--daun)" }} />
+                        <CheckCircle2
+                          className="size-4"
+                          style={{ color: "var(--daun)" }}
+                        />
                       ) : (
-                        <AlertTriangle className="size-4" style={{ color: "var(--bahaya)" }} />
+                        <AlertTriangle
+                          className="size-4"
+                          style={{ color: "var(--bahaya)" }}
+                        />
                       )}
                       <span>Alamat toko terverifikasi Admin</span>
                     </li>
                     <li className="flex items-center gap-2">
                       {gateErrors.length === 0 ? (
-                        <CheckCircle2 className="size-4" style={{ color: "var(--daun)" }} />
+                        <CheckCircle2
+                          className="size-4"
+                          style={{ color: "var(--daun)" }}
+                        />
                       ) : (
-                        <AlertTriangle className="size-4" style={{ color: "var(--bahaya)" }} />
+                        <AlertTriangle
+                          className="size-4"
+                          style={{ color: "var(--bahaya)" }}
+                        />
                       )}
                       <span>
                         Semua butir wajib SOP lulus ({gateErrors.length} kurang)
@@ -1930,11 +2255,16 @@ export default function CoordinatorItems({
                 kondisi_grade?: string;
               };
               const displayTitle =
-                item.judul || raw.judul_publik || raw.nama_internal || item.kode_barang;
+                item.judul ||
+                raw.judul_publik ||
+                raw.nama_internal ||
+                item.kode_barang;
               const displayPrice = item.price_idr ?? raw.harga_rupiah ?? 0;
               const displayGrade = item.grade || raw.kondisi_grade;
               const displayCover =
-                item.cover_url || item.media?.find((m) => m.tipe === "foto")?.url;
+                item.cover_url ||
+                item.cover_media?.url ||
+                item.media?.find((m) => m.tipe === "foto")?.url;
 
               return (
                 <article
@@ -2094,582 +2424,634 @@ export default function CoordinatorItems({
       </ConsolePanel>
 
       {/* Item Detail Modal (accessible for all statuses) */}
-      {detailItem && (() => {
-        const full = detailQuery.data ?? detailItem;
-        const rawFull = full as ConsoleItem & {
-          judul_publik?: string;
-          nama_internal?: string;
-          harga_rupiah?: number;
-          kondisi_grade?: string;
-        };
-        const title =
-          full.judul || rawFull.judul_publik || rawFull.nama_internal || full.kode_barang;
-        const price = full.price_idr ?? rawFull.harga_rupiah ?? 0;
-        const grade = full.grade || rawFull.kondisi_grade;
-        const mediaList = full.media ?? [];
+      {detailItem &&
+        (() => {
+          const full = detailQuery.data ?? detailItem;
+          const rawFull = full as ConsoleItem & {
+            judul_publik?: string;
+            nama_internal?: string;
+            harga_rupiah?: number;
+            kondisi_grade?: string;
+          };
+          const title =
+            full.judul ||
+            rawFull.judul_publik ||
+            rawFull.nama_internal ||
+            full.kode_barang;
+          const price = full.price_idr ?? rawFull.harga_rupiah ?? 0;
+          const grade = full.grade || rawFull.kondisi_grade;
+          const mediaList = full.media ?? [];
 
-        return (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="brk-item-detail-title"
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2 sm:items-center sm:p-4"
-            onClick={() => setDetailItem(null)}
-          >
+          return (
             <div
-              className="brk-float brk-safe-bottom max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-4xl border p-5 sm:p-6"
-              style={{
-                backgroundColor: "var(--putih)",
-                borderColor: "var(--garis)",
-                color: "var(--tinta)",
-              }}
-              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="brk-item-detail-title"
+              className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2 sm:items-center sm:p-4"
+              onClick={() => setDetailItem(null)}
             >
               <div
-                className="flex items-start justify-between gap-3 border-b pb-3"
-                style={{ borderColor: "var(--garis)" }}
+                className="brk-float brk-safe-bottom max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-4xl border p-5 sm:p-6"
+                style={{
+                  backgroundColor: "var(--putih)",
+                  borderColor: "var(--garis)",
+                  color: "var(--tinta)",
+                }}
+                onClick={(e) => e.stopPropagation()}
               >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className="brk-num text-xs font-bold"
-                      style={{ color: "var(--muted-brk)" }}
-                    >
-                      {full.kode_barang}
-                    </span>
-                    <StatusBadge value={full.status} />
-                    <GradeBadge grade={grade} />
-                  </div>
-                  <h2
-                    id="brk-item-detail-title"
-                    className="mt-1.5 text-lg font-bold"
-                  >
-                    {title}
-                  </h2>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Tutup detail barang"
-                  className="size-10 shrink-0 rounded-lg"
-                  onClick={() => setDetailItem(null)}
+                <div
+                  className="flex items-start justify-between gap-3 border-b pb-3"
+                  style={{ borderColor: "var(--garis)" }}
                 >
-                  <X className="size-5" aria-hidden="true" />
-                </Button>
-              </div>
-
-              <div className="mt-4 space-y-4">
-                {(detailQuery.isLoading || detailQuery.isFetching) && (
-                  <div
-                    className="flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
-                    style={{
-                      backgroundColor: "var(--indigo-muda)",
-                      borderColor: "var(--indigo)",
-                      color: "var(--indigo)",
-                    }}
-                  >
-                    <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
-                    <span>Memuat detail barang terbaru dari server...</span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="brk-num text-xs font-bold"
+                        style={{ color: "var(--muted-brk)" }}
+                      >
+                        {full.kode_barang}
+                      </span>
+                      <StatusBadge value={full.status} />
+                      <GradeBadge grade={grade} />
+                      {full.slug &&
+                        (full.status === "terbit" || full.status === "terjual") &&
+                        getStorefrontUrl(`/barang/${encodeURIComponent(full.slug)}`) && (
+                          <a
+                            href={getStorefrontUrl(`/barang/${encodeURIComponent(full.slug)}`)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-11 items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:underline"
+                            style={{
+                              borderColor: "var(--garis)",
+                              backgroundColor: "var(--kertas)",
+                              color: "var(--indigo)",
+                            }}
+                          >
+                            <span>Lihat di Storefront</span>
+                          </a>
+                        )}
+                    </div>
+                    <h2
+                      id="brk-item-detail-title"
+                      className="mt-1.5 text-lg font-bold"
+                    >
+                      {title}
+                    </h2>
                   </div>
-                )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Tutup detail barang"
+                    className="size-10 shrink-0 rounded-lg"
+                    onClick={() => setDetailItem(null)}
+                  >
+                    <X className="size-5" aria-hidden="true" />
+                  </Button>
+                </div>
 
-                {full.alasan_tolak && (
-                  <InfoBanner
-                    tone={full.status === "ditolak" ? "danger" : "warning"}
-                    title={
-                      full.status === "ditolak"
-                        ? "Alasan penolakan"
-                        : "Catatan revisi Reviewer"
-                    }
-                    message={full.alasan_tolak}
-                  />
-                )}
-
-                {/* Buyer Rating & Review (for sold items or whenever review exists) */}
-                {(() => {
-                  const resolvedReview =
-                    full.review ??
-                    full.order?.review ??
-                    matchedOrderDetailQuery.data?.review ??
-                    matchedOrderForDetail?.review ??
-                    null;
-                  const ratingScore =
-                    resolvedReview?.rating ??
-                    resolvedReview?.rating_barang ??
-                    null;
-                  const loadingRating =
-                    full.status === "terjual" &&
-                    !ratingScore &&
-                    (detailQuery.isLoading ||
-                      soldOrdersQuery.isLoading ||
-                      matchedOrderDetailQuery.isLoading);
-
-                  if (full.status !== "terjual" && !ratingScore) return null;
-
-                  return (
+                <div className="mt-4 space-y-4">
+                  {(detailQuery.isLoading || detailQuery.isFetching) && (
                     <div
-                      className="rounded-xl border p-4"
+                      className="flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
                       style={{
-                        backgroundColor: ratingScore
-                          ? "var(--kunyit-muda)"
-                          : "var(--kertas)",
-                        borderColor: ratingScore
-                          ? "var(--kunyit)"
-                          : "var(--garis)",
+                        backgroundColor: "var(--indigo-muda)",
+                        borderColor: "var(--indigo)",
+                        color: "var(--indigo)",
                       }}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p
-                          className="text-xs font-bold"
-                          style={{
-                            color: ratingScore
-                              ? "var(--peringatan-teks)"
-                              : "var(--muted-brk)",
-                          }}
-                        >
-                          Rating dan ulasan pembeli
-                        </p>
-                        {(full.order?.kode_pesanan ||
-                          matchedOrderForDetail?.kode_pesanan) && (
-                          <span
-                            className="brk-num text-xs font-semibold"
-                            style={{ color: "var(--muted-brk)" }}
-                          >
-                            Pesanan{" "}
-                            {full.order?.kode_pesanan ||
-                              matchedOrderForDetail?.kode_pesanan}
-                          </span>
-                        )}
-                      </div>
+                      <Loader2
+                        className="size-4 shrink-0 animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>Memuat detail barang terbaru dari server...</span>
+                    </div>
+                  )}
 
-                      {loadingRating ? (
-                        <div
-                          className="mt-2 flex items-center gap-2 text-xs font-medium"
-                          style={{ color: "var(--muted-brk)" }}
-                        >
-                          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                          <span>Memuat rating dan ulasan pembeli...</span>
-                        </div>
-                      ) : ratingScore ? (
-                        <div className="mt-1.5 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1">
-                            {[1, 2, 3, 4, 5].map((n) => (
-                              <Star
-                                key={n}
-                                className={`size-4 ${n <= ratingScore ? "fill-current" : "opacity-30"}`}
-                                style={{ color: "var(--peringatan-teks)" }}
-                                aria-hidden="true"
-                              />
-                            ))}
+                  {full.alasan_tolak && (
+                    <InfoBanner
+                      tone={full.status === "ditolak" ? "danger" : "warning"}
+                      title={
+                        full.status === "ditolak"
+                          ? "Alasan penolakan"
+                          : "Catatan revisi Reviewer"
+                      }
+                      message={full.alasan_tolak}
+                    />
+                  )}
+
+                  {/* Buyer Rating & Review (for sold items or whenever review exists) */}
+                  {(() => {
+                    const resolvedReview =
+                      full.review ??
+                      full.order?.review ??
+                      matchedOrderDetailQuery.data?.review ??
+                      matchedOrderForDetail?.review ??
+                      null;
+                    const ratingScore =
+                      resolvedReview?.rating ??
+                      resolvedReview?.rating_barang ??
+                      null;
+                    const loadingRating =
+                      full.status === "terjual" &&
+                      !ratingScore &&
+                      (detailQuery.isLoading ||
+                        soldOrdersQuery.isLoading ||
+                        matchedOrderDetailQuery.isLoading);
+
+                    if (full.status !== "terjual" && !ratingScore) return null;
+
+                    return (
+                      <div
+                        className="rounded-xl border p-4"
+                        style={{
+                          backgroundColor: ratingScore
+                            ? "var(--kunyit-muda)"
+                            : "var(--kertas)",
+                          borderColor: ratingScore
+                            ? "var(--kunyit)"
+                            : "var(--garis)",
+                        }}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p
+                            className="text-xs font-bold"
+                            style={{
+                              color: ratingScore
+                                ? "var(--peringatan-teks)"
+                                : "var(--muted-brk)",
+                            }}
+                          >
+                            Rating dan ulasan pembeli
+                          </p>
+                          {(full.order?.kode_pesanan ||
+                            matchedOrderForDetail?.kode_pesanan) && (
                             <span
-                              className="brk-num ml-1 text-sm font-bold"
-                              style={{ color: "var(--peringatan-teks)" }}
-                            >
-                              {ratingScore} / 5
-                            </span>
-                            {resolvedReview?.rating_layanan ? (
-                              <span
-                                className="brk-num ml-2 text-xs"
-                                style={{ color: "var(--peringatan-teks)" }}
-                              >
-                                (Layanan: {resolvedReview.rating_layanan}/5)
-                              </span>
-                            ) : null}
-                          </div>
-                          {(resolvedReview?.komentar ||
-                            resolvedReview?.teks) && (
-                            <p
-                              className="text-sm font-medium"
-                              style={{ color: "var(--tinta)" }}
-                            >
-                              "{resolvedReview.komentar || resolvedReview.teks}"
-                            </p>
-                          )}
-                          {resolvedReview?.created_at && (
-                            <p
-                              className="text-xs"
+                              className="brk-num text-xs font-semibold"
                               style={{ color: "var(--muted-brk)" }}
                             >
-                              Diulas pada{" "}
-                              {formatDateId(resolvedReview.created_at)}
-                            </p>
+                              Pesanan{" "}
+                              {full.order?.kode_pesanan ||
+                                matchedOrderForDetail?.kode_pesanan}
+                            </span>
                           )}
                         </div>
-                      ) : (
-                        <p
-                          className="mt-1 text-xs"
-                          style={{ color: "var(--muted-brk)" }}
-                        >
-                          Pembeli belum memberikan rating atau ulasan untuk
-                          barang ini.
-                        </p>
+
+                        {loadingRating ? (
+                          <div
+                            className="mt-2 flex items-center gap-2 text-xs font-medium"
+                            style={{ color: "var(--muted-brk)" }}
+                          >
+                            <Loader2
+                              className="size-4 animate-spin"
+                              aria-hidden="true"
+                            />
+                            <span>Memuat rating dan ulasan pembeli...</span>
+                          </div>
+                        ) : ratingScore ? (
+                          <div className="mt-1.5 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1">
+                              {[1, 2, 3, 4, 5].map((n) => (
+                                <Star
+                                  key={n}
+                                  className={`size-4 ${n <= ratingScore ? "fill-current" : "opacity-30"}`}
+                                  style={{ color: "var(--peringatan-teks)" }}
+                                  aria-hidden="true"
+                                />
+                              ))}
+                              <span
+                                className="brk-num ml-1 text-sm font-bold"
+                                style={{ color: "var(--peringatan-teks)" }}
+                              >
+                                {ratingScore} / 5
+                              </span>
+                              {resolvedReview?.rating_layanan ? (
+                                <span
+                                  className="brk-num ml-2 text-xs"
+                                  style={{ color: "var(--peringatan-teks)" }}
+                                >
+                                  (Layanan: {resolvedReview.rating_layanan}/5)
+                                </span>
+                              ) : null}
+                            </div>
+                            {(resolvedReview?.komentar ||
+                              resolvedReview?.teks) && (
+                              <p
+                                className="text-sm font-medium"
+                                style={{ color: "var(--tinta)" }}
+                              >
+                                "
+                                {resolvedReview.komentar || resolvedReview.teks}
+                                "
+                              </p>
+                            )}
+                            {resolvedReview?.created_at && (
+                              <p
+                                className="text-xs"
+                                style={{ color: "var(--muted-brk)" }}
+                              >
+                                Diulas pada{" "}
+                                {formatDateId(resolvedReview.created_at)}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <p
+                            className="mt-1 text-xs"
+                            style={{ color: "var(--muted-brk)" }}
+                          >
+                            Pembeli belum memberikan rating atau ulasan untuk
+                            barang ini.
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Media gallery */}
+                  {mediaList.length > 0 && (
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {mediaList.map((m) =>
+                        m.tipe === "video" ? (
+                          <video
+                            key={m.uuid}
+                            src={m.url}
+                            poster={m.thumbnail_url || undefined}
+                            controls
+                            preload="metadata"
+                            className="aspect-4/5 w-full rounded-lg bg-black object-cover"
+                          />
+                        ) : (
+                          <img
+                            key={m.uuid}
+                            src={m.url}
+                            alt={m.alt || title}
+                            className="aspect-4/5 w-full rounded-lg object-cover"
+                          />
+                        ),
                       )}
                     </div>
-                  );
-                })()}
+                  )}
 
-                {/* Media gallery */}
-                {mediaList.length > 0 && (
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {mediaList.map((m) =>
-                      m.tipe === "video" ? (
-                        <video
-                          key={m.uuid}
-                          src={m.url}
-                          poster={m.thumbnail_url || undefined}
-                          controls
-                          preload="metadata"
-                          className="aspect-4/5 w-full rounded-lg bg-black object-cover"
-                        />
-                      ) : (
-                        <img
-                          key={m.uuid}
-                          src={m.url}
-                          alt={m.alt || title}
-                          className="aspect-4/5 w-full rounded-lg object-cover"
-                        />
-                      ),
-                    )}
+                  {/* Key pricing & specs */}
+                  <div
+                    className="grid grid-cols-2 gap-3 rounded-xl border p-4 text-sm sm:grid-cols-4"
+                    style={{
+                      backgroundColor: "var(--kertas)",
+                      borderColor: "var(--garis)",
+                    }}
+                  >
+                    <div>
+                      <p
+                        className="text-xs"
+                        style={{ color: "var(--muted-brk)" }}
+                      >
+                        Harga jual
+                      </p>
+                      <p
+                        className="brk-display brk-num font-bold"
+                        style={{ color: "var(--indigo)" }}
+                      >
+                        {formatRupiah(price)}
+                      </p>
+                    </div>
+                    <div>
+                      <p
+                        className="text-xs"
+                        style={{ color: "var(--muted-brk)" }}
+                      >
+                        Harga baru ref.
+                      </p>
+                      <p className="brk-num font-semibold">
+                        {formatRupiah(full.ref_new_price_idr)}
+                      </p>
+                    </div>
+                    <div>
+                      <p
+                        className="text-xs"
+                        style={{ color: "var(--muted-brk)" }}
+                      >
+                        Berat / Dimensi
+                      </p>
+                      <p className="brk-num font-semibold">
+                        {full.weight_g ?? 0} g ({full.dim_l_cm ?? 0}×
+                        {full.dim_w_cm ?? 0}×{full.dim_h_cm ?? 0} cm)
+                      </p>
+                    </div>
+                    <div>
+                      <p
+                        className="text-xs"
+                        style={{ color: "var(--muted-brk)" }}
+                      >
+                        Jalur
+                      </p>
+                      <p className="font-semibold capitalize">
+                        {full.jalur || "jual"}
+                      </p>
+                    </div>
                   </div>
-                )}
 
-                {/* Key pricing & specs */}
+                  {full.lokasi_penyimpanan && (
+                    <div
+                      className="rounded-xl border p-3 text-sm"
+                      style={{ borderColor: "var(--garis)" }}
+                    >
+                      <p
+                        className="text-xs font-bold"
+                        style={{ color: "var(--muted-brk)" }}
+                      >
+                        Lokasi penyimpanan fisik
+                      </p>
+                      <p className="mt-0.5 font-medium">
+                        {full.lokasi_penyimpanan}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Defect & description */}
+                  <div className="space-y-3 text-sm">
+                    <div
+                      className="rounded-xl border p-3.5"
+                      style={{ borderColor: "var(--garis)" }}
+                    >
+                      <p
+                        className="text-xs font-bold"
+                        style={{ color: "var(--muted-brk)" }}
+                      >
+                        Kekurangan barang
+                      </p>
+                      <p className="mt-1">{full.kekurangan || "-"}</p>
+                    </div>
+
+                    <div
+                      className="rounded-xl border p-3.5"
+                      style={{ borderColor: "var(--garis)" }}
+                    >
+                      <p
+                        className="text-xs font-bold"
+                        style={{ color: "var(--muted-brk)" }}
+                      >
+                        Keterangan publik
+                      </p>
+                      <p className="mt-1 whitespace-pre-line">
+                        {full.keterangan || "-"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 border-t pt-4"
+                    style={{ borderColor: "var(--garis)" }}
+                  >
+                    <button
+                      type="button"
+                      className="brk-btn brk-btn-secondary"
+                      onClick={() => {
+                        setLabelItem(full);
+                        setDetailItem(null);
+                      }}
+                    >
+                      <Printer className="size-4" aria-hidden="true" />
+                      <span>Cetak label</span>
+                    </button>
+
+                    <div className="flex flex-wrap gap-2">
+                      {isEditableStatus(full.status) && (
+                        <button
+                          type="button"
+                          className="brk-btn brk-btn-primary"
+                          onClick={() => {
+                            setDetailItem(null);
+                            openEditItem(full);
+                          }}
+                        >
+                          <Pencil className="size-4" aria-hidden="true" />
+                          <span>
+                            {full.status === "draft" ||
+                            full.status === "perlu_revisi"
+                              ? "Lanjutkan kurasi"
+                              : "Edit barang"}
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="brk-btn brk-btn-secondary"
+                        onClick={() => setDetailItem(null)}
+                      >
+                        Tutup
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+      {/* Print Thermal Physical Label Modal (ITM-12, 58mm / 80mm thermal paper) */}
+      {labelItem &&
+        (() => {
+          const rawLbl = labelItem as ConsoleItem & {
+            judul_publik?: string;
+            nama_internal?: string;
+            harga_rupiah?: number;
+            kondisi_grade?: string;
+          };
+          const lblTitle =
+            labelItem.judul ||
+            rawLbl.judul_publik ||
+            rawLbl.nama_internal ||
+            labelItem.kode_barang;
+          const lblPrice = labelItem.price_idr ?? rawLbl.harga_rupiah ?? 0;
+          const lblGrade = labelItem.grade || rawLbl.kondisi_grade;
+
+          return (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Cetak label thermal barang"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+              onClick={() => setLabelItem(null)}
+            >
+              <div
+                className="brk-float max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-4xl border p-5"
+                style={{
+                  backgroundColor: "var(--putih)",
+                  borderColor: "var(--garis)",
+                  color: "var(--tinta)",
+                }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-lg font-bold">
+                      Cetak Label Thermal ({thermalWidth})
+                    </h3>
+                    <p
+                      className="text-xs"
+                      style={{ color: "var(--muted-brk)" }}
+                    >
+                      Khusus printer stiker / kertas thermal hitam-putih.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Tutup"
+                    className="size-10 rounded-lg"
+                    onClick={() => setLabelItem(null)}
+                  >
+                    <X className="size-5" aria-hidden="true" />
+                  </Button>
+                </div>
+
+                {/* Thermal paper width selector */}
+                <div className="mt-3 flex gap-2">
+                  {(["58mm", "80mm"] as const).map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      className="brk-btn min-h-9 flex-1 text-xs"
+                      style={{
+                        backgroundColor:
+                          thermalWidth === size
+                            ? "var(--indigo-btn)"
+                            : "var(--kertas)",
+                        color:
+                          thermalWidth === size ? "#ffffff" : "var(--tinta)",
+                        borderColor:
+                          thermalWidth === size
+                            ? "var(--indigo-btn)"
+                            : "var(--garis)",
+                      }}
+                      onClick={() => setThermalWidth(size)}
+                    >
+                      Kertas {size}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Printable Thermal Sticker Area */}
                 <div
-                  className="grid grid-cols-2 gap-3 rounded-xl border p-4 text-sm sm:grid-cols-4"
+                  className="mt-4 flex justify-center rounded-xl border p-4"
                   style={{
                     backgroundColor: "var(--kertas)",
                     borderColor: "var(--garis)",
                   }}
                 >
-                  <div>
-                    <p className="text-xs" style={{ color: "var(--muted-brk)" }}>
-                      Harga jual
-                    </p>
-                    <p
-                      className="brk-display brk-num font-bold"
-                      style={{ color: "var(--indigo)" }}
+                  <div
+                    ref={thermalLabelRef}
+                    style={{
+                      width: thermalWidth === "58mm" ? "216px" : "296px",
+                      backgroundColor: "#ffffff",
+                      color: "#000000",
+                      padding: "10px 8px",
+                      border: "1px dashed #000000",
+                      fontFamily: "Arial, Helvetica, sans-serif",
+                    }}
+                  >
+                    <div
+                      style={{
+                        textAlign: "center",
+                        borderBottom: "1px dashed #000000",
+                        paddingBottom: "6px",
+                        marginBottom: "8px",
+                      }}
                     >
-                      {formatRupiah(price)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs" style={{ color: "var(--muted-brk)" }}>
-                      Harga baru ref.
-                    </p>
-                    <p className="brk-num font-semibold">
-                      {formatRupiah(full.ref_new_price_idr)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs" style={{ color: "var(--muted-brk)" }}>
-                      Berat / Dimensi
-                    </p>
-                    <p className="brk-num font-semibold">
-                      {full.weight_g ?? 0} g ({full.dim_l_cm ?? 0}×
-                      {full.dim_w_cm ?? 0}×{full.dim_h_cm ?? 0} cm)
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs" style={{ color: "var(--muted-brk)" }}>
-                      Jalur
-                    </p>
-                    <p className="font-semibold capitalize">
-                      {full.jalur || "jual"}
-                    </p>
+                      <div
+                        style={{
+                          fontSize: "11px",
+                          fontWeight: 800,
+                          letterSpacing: "0.08em",
+                        }}
+                      >
+                        BAROKAHIIN
+                      </div>
+                      <div style={{ fontSize: "9px" }}>
+                        Barang Layak Kurasi Lokal
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "center",
+                        marginBottom: "8px",
+                      }}
+                    >
+                      <QRCode
+                        value={`${labelItem.kode_barang}|${labelItem.uuid}`}
+                        size={thermalWidth === "58mm" ? 112 : 140}
+                        fgColor="#000000"
+                        bgColor="#ffffff"
+                      />
+                    </div>
+
+                    <div style={{ textAlign: "center" }}>
+                      <div
+                        style={{
+                          fontSize: thermalWidth === "58mm" ? "13px" : "15px",
+                          fontWeight: 800,
+                          letterSpacing: "0.04em",
+                        }}
+                      >
+                        {labelItem.kode_barang}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: "11px",
+                          fontWeight: 600,
+                          marginTop: "4px",
+                          lineHeight: 1.25,
+                        }}
+                      >
+                        {lblTitle}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: thermalWidth === "58mm" ? "15px" : "17px",
+                          fontWeight: 800,
+                          marginTop: "6px",
+                          paddingTop: "6px",
+                          borderTop: "1px dashed #000000",
+                        }}
+                      >
+                        {formatRupiah(lblPrice)}
+                      </div>
+                      <div style={{ fontSize: "10px", marginTop: "4px" }}>
+                        {lblGrade ? `Grade ${lblGrade}` : ""}
+                        {lblGrade && labelItem.lokasi_penyimpanan ? " | " : ""}
+                        {labelItem.lokasi_penyimpanan
+                          ? `Simpan: ${labelItem.lokasi_penyimpanan}`
+                          : ""}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {full.lokasi_penyimpanan && (
-                  <div
-                    className="rounded-xl border p-3 text-sm"
-                    style={{ borderColor: "var(--garis)" }}
-                  >
-                    <p
-                      className="text-xs font-bold"
-                      style={{ color: "var(--muted-brk)" }}
-                    >
-                      Lokasi penyimpanan fisik
-                    </p>
-                    <p className="mt-0.5 font-medium">
-                      {full.lokasi_penyimpanan}
-                    </p>
-                  </div>
-                )}
-
-                {/* Defect & description */}
-                <div className="space-y-3 text-sm">
-                  <div
-                    className="rounded-xl border p-3.5"
-                    style={{ borderColor: "var(--garis)" }}
-                  >
-                    <p
-                      className="text-xs font-bold"
-                      style={{ color: "var(--muted-brk)" }}
-                    >
-                      Kekurangan barang
-                    </p>
-                    <p className="mt-1">{full.kekurangan || "-"}</p>
-                  </div>
-
-                  <div
-                    className="rounded-xl border p-3.5"
-                    style={{ borderColor: "var(--garis)" }}
-                  >
-                    <p
-                      className="text-xs font-bold"
-                      style={{ color: "var(--muted-brk)" }}
-                    >
-                      Keterangan publik
-                    </p>
-                    <p className="mt-1 whitespace-pre-line">
-                      {full.keterangan || "-"}
-                    </p>
-                  </div>
-                </div>
-
-                <div
-                  className="flex flex-wrap items-center justify-between gap-2 border-t pt-4"
-                  style={{ borderColor: "var(--garis)" }}
-                >
+                <div className="mt-4 flex justify-end gap-2">
                   <button
                     type="button"
                     className="brk-btn brk-btn-secondary"
-                    onClick={() => {
-                      setLabelItem(full);
-                      setDetailItem(null);
-                    }}
+                    onClick={() => setLabelItem(null)}
+                  >
+                    Tutup
+                  </button>
+                  <button
+                    type="button"
+                    className="brk-btn brk-btn-primary"
+                    onClick={() => handlePrintThermal()}
                   >
                     <Printer className="size-4" aria-hidden="true" />
-                    <span>Cetak label</span>
+                    <span>Cetak / PDF Thermal</span>
                   </button>
-
-                  <div className="flex flex-wrap gap-2">
-                    {isEditableStatus(full.status) && (
-                      <button
-                        type="button"
-                        className="brk-btn brk-btn-primary"
-                        onClick={() => {
-                          setDetailItem(null);
-                          openEditItem(full);
-                        }}
-                      >
-                        <Pencil className="size-4" aria-hidden="true" />
-                        <span>
-                          {full.status === "draft" ||
-                          full.status === "perlu_revisi"
-                            ? "Lanjutkan kurasi"
-                            : "Edit barang"}
-                        </span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="brk-btn brk-btn-secondary"
-                      onClick={() => setDetailItem(null)}
-                    >
-                      Tutup
-                    </button>
-                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        );
-      })()}
-
-      {/* Print Thermal Physical Label Modal (ITM-12, 58mm / 80mm thermal paper) */}
-      {labelItem && (() => {
-        const rawLbl = labelItem as ConsoleItem & {
-          judul_publik?: string;
-          nama_internal?: string;
-          harga_rupiah?: number;
-          kondisi_grade?: string;
-        };
-        const lblTitle =
-          labelItem.judul ||
-          rawLbl.judul_publik ||
-          rawLbl.nama_internal ||
-          labelItem.kode_barang;
-        const lblPrice = labelItem.price_idr ?? rawLbl.harga_rupiah ?? 0;
-        const lblGrade = labelItem.grade || rawLbl.kondisi_grade;
-
-        return (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Cetak label thermal barang"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-            onClick={() => setLabelItem(null)}
-          >
-            <div
-              className="brk-float max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-4xl border p-5"
-              style={{
-                backgroundColor: "var(--putih)",
-                borderColor: "var(--garis)",
-                color: "var(--tinta)",
-              }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-lg font-bold">
-                    Cetak Label Thermal ({thermalWidth})
-                  </h3>
-                  <p className="text-xs" style={{ color: "var(--muted-brk)" }}>
-                    Khusus printer stiker / kertas thermal hitam-putih.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Tutup"
-                  className="size-10 rounded-lg"
-                  onClick={() => setLabelItem(null)}
-                >
-                  <X className="size-5" aria-hidden="true" />
-                </Button>
-              </div>
-
-              {/* Thermal paper width selector */}
-              <div className="mt-3 flex gap-2">
-                {(["58mm", "80mm"] as const).map((size) => (
-                  <button
-                    key={size}
-                    type="button"
-                    className="brk-btn min-h-9 flex-1 text-xs"
-                    style={{
-                      backgroundColor:
-                        thermalWidth === size
-                          ? "var(--indigo-btn)"
-                          : "var(--kertas)",
-                      color: thermalWidth === size ? "#ffffff" : "var(--tinta)",
-                      borderColor:
-                        thermalWidth === size
-                          ? "var(--indigo-btn)"
-                          : "var(--garis)",
-                    }}
-                    onClick={() => setThermalWidth(size)}
-                  >
-                    Kertas {size}
-                  </button>
-                ))}
-              </div>
-
-              {/* Printable Thermal Sticker Area */}
-              <div className="mt-4 flex justify-center rounded-xl border p-4" style={{ backgroundColor: "var(--kertas)", borderColor: "var(--garis)" }}>
-                <div
-                  ref={thermalLabelRef}
-                  style={{
-                    width: thermalWidth === "58mm" ? "216px" : "296px",
-                    backgroundColor: "#ffffff",
-                    color: "#000000",
-                    padding: "10px 8px",
-                    border: "1px dashed #000000",
-                    fontFamily: "Arial, Helvetica, sans-serif",
-                  }}
-                >
-                  <div
-                    style={{
-                      textAlign: "center",
-                      borderBottom: "1px dashed #000000",
-                      paddingBottom: "6px",
-                      marginBottom: "8px",
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: "11px",
-                        fontWeight: 800,
-                        letterSpacing: "0.08em",
-                      }}
-                    >
-                      BAROKAHIIN
-                    </div>
-                    <div style={{ fontSize: "9px" }}>
-                      Barang Layak Kurasi Lokal
-                    </div>
-                  </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "center",
-                      marginBottom: "8px",
-                    }}
-                  >
-                    <QRCode
-                      value={`${labelItem.kode_barang}|${labelItem.uuid}`}
-                      size={thermalWidth === "58mm" ? 112 : 140}
-                      fgColor="#000000"
-                      bgColor="#ffffff"
-                    />
-                  </div>
-
-                  <div style={{ textAlign: "center" }}>
-                    <div
-                      style={{
-                        fontSize: thermalWidth === "58mm" ? "13px" : "15px",
-                        fontWeight: 800,
-                        letterSpacing: "0.04em",
-                      }}
-                    >
-                      {labelItem.kode_barang}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: "11px",
-                        fontWeight: 600,
-                        marginTop: "4px",
-                        lineHeight: 1.25,
-                      }}
-                    >
-                      {lblTitle}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: thermalWidth === "58mm" ? "15px" : "17px",
-                        fontWeight: 800,
-                        marginTop: "6px",
-                        paddingTop: "6px",
-                        borderTop: "1px dashed #000000",
-                      }}
-                    >
-                      {formatRupiah(lblPrice)}
-                    </div>
-                    <div style={{ fontSize: "10px", marginTop: "4px" }}>
-                      {lblGrade ? `Grade ${lblGrade}` : ""}
-                      {lblGrade && labelItem.lokasi_penyimpanan ? " | " : ""}
-                      {labelItem.lokasi_penyimpanan
-                        ? `Simpan: ${labelItem.lokasi_penyimpanan}`
-                        : ""}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 flex justify-end gap-2">
-                <button
-                  type="button"
-                  className="brk-btn brk-btn-secondary"
-                  onClick={() => setLabelItem(null)}
-                >
-                  Tutup
-                </button>
-                <button
-                  type="button"
-                  className="brk-btn brk-btn-primary"
-                  onClick={() => handlePrintThermal()}
-                >
-                  <Printer className="size-4" aria-hidden="true" />
-                  <span>Cetak / PDF Thermal</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+          );
+        })()}
 
       <ConfirmDialog
         open={Boolean(withdrawTarget)}

@@ -12,6 +12,7 @@ import {
 import type {
   AdminCategory,
   AdminPriceGuideline,
+  ApiPaginatedData,
   BarokahiinMedia,
   CharityDisbursement,
   CharityProgram,
@@ -58,6 +59,8 @@ export const updateConsoleStore = (payload: {
     | FlexibleOperatingHours
     | string
     | Record<string, unknown>;
+  logo_media_id?: number | null;
+  cover_media_id?: number | null;
 }) => patchApiData<CoordinatorStore>(CONSOLE_BASE, "/store", payload);
 
 export const submitStoreAddress = (payload: {
@@ -222,7 +225,10 @@ export const createConsoleItem = (payload: CreateConsoleItemPayload) =>
 
 export const updateConsoleItem = (
   uuid: string,
-  payload: Partial<CreateConsoleItemPayload> & { version: number },
+  payload: Partial<CreateConsoleItemPayload> & {
+    version: number;
+    cover_media_id?: number | null;
+  },
 ) =>
   patchApiData<ConsoleItem>(
     CONSOLE_BASE,
@@ -370,7 +376,11 @@ export const shipConsoleOrder = (
 export const getConsoleDisputes = (
   params: { status?: string; page?: number; per_page?: number } = {},
 ) =>
-  getApiData<PaginatedList<ConsoleDispute> | ConsoleDispute[]>(
+  getApiData<
+    ApiPaginatedData<ConsoleDispute> |
+      PaginatedList<ConsoleDispute> |
+      ConsoleDispute[]
+  >(
     CONSOLE_BASE,
     "/disputes",
     params,

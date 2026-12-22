@@ -55,6 +55,7 @@ import {
   maskSensitive,
   unwrapList,
 } from "../components/ui/utils";
+import { StoreMapPreview } from "../components/ui/StoreMapPreview";
 import { openPreviewModal } from "@/utils/previewUtils";
 
 type QueueFilter =
@@ -182,8 +183,17 @@ function resolveTargetAddress(
     region: fallbackAddr.region ?? null,
     kode_pos: fallbackAddr.kode_pos ?? "",
     patokan: fallbackAddr.patokan ?? "",
-    lat: null,
-    lng: null,
+    lat:
+      fallbackAddr.lat != null && Number.isFinite(Number(fallbackAddr.lat))
+        ? Number(fallbackAddr.lat)
+        : null,
+    lng:
+      fallbackAddr.lng != null && Number.isFinite(Number(fallbackAddr.lng))
+        ? Number(fallbackAddr.lng)
+        : null,
+    wilayah_code: fallbackAddr.wilayah_code ?? null,
+    regency_code: fallbackAddr.regency_code ?? null,
+    foto_media_ids: fallbackAddr.foto_media_ids ?? [],
     jenis_tempat:
       (fallbackAddr.jenis_tempat as "rumah" | "ruko" | "gudang") ?? "rumah",
     status_penguasaan:
@@ -215,6 +225,7 @@ export default function AdminCoordinatorsStores({
   // Stepper modal state
   const [modalKey, setModalKey] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState<StepperStep>(1);
+  const [expandedMapKeys, setExpandedMapKeys] = useState<Record<string, boolean>>({});
 
   // Step 1: Coordinator verify/edit form state (inline inside Step 1)
   const [verifyStatus, setVerifyStatus] = useState("aktif");
@@ -500,6 +511,22 @@ export default function AdminCoordinatorsStores({
           code: regencyCode,
           name: String(r.nama ?? rAny.name ?? regencyCode),
         });
+      }
+      if (existing.length === 0 && entry.targetAddress) {
+        const addrCode = String(
+          entry.targetAddress.regency_code ||
+            entry.targetAddress.wilayah_code ||
+            entry.targetAddress.region?.kode_resmi ||
+            "",
+        ).trim();
+        if (addrCode.includes(".")) {
+          const p = addrCode.split(".");
+          const regCode = `${p[0]}.${p[1]}`;
+          existing.push({
+            code: regCode,
+            name: entry.targetAddress.region?.nama || regCode,
+          });
+        }
       }
       setVerifyRegencies(existing);
       setVerifyProvCode(existing[0]?.code.split(".")[0] || "32");
@@ -973,6 +1000,16 @@ export default function AdminCoordinatorsStores({
                   </div>
 
                   {/* Action bar */}
+                  {expandedMapKeys[entry.key] && entry.targetAddress && (
+                    <div className="pt-1">
+                      <StoreMapPreview
+                        lat={entry.targetAddress.lat}
+                        lng={entry.targetAddress.lng}
+                        label={entry.storeName || entry.displayName}
+                        height={180}
+                      />
+                    </div>
+                  )}
                   <div
                     className="flex flex-wrap items-center gap-2 border-t pt-3"
                     style={{ borderColor: "var(--garis)" }}
@@ -991,6 +1028,28 @@ export default function AdminCoordinatorsStores({
                           : "Kelola & detail"}
                       </span>
                     </button>
+
+                    {entry.targetAddress?.lat !== null &&
+                      entry.targetAddress?.lat !== undefined &&
+                      entry.targetAddress?.lng !== null &&
+                      entry.targetAddress?.lng !== undefined && (
+                        <button
+                          type="button"
+                          className="brk-btn brk-btn-secondary min-h-10 px-3 text-xs"
+                          onClick={() =>
+                            setExpandedMapKeys((prev) => ({
+                              ...prev,
+                              [entry.key]: !prev[entry.key],
+                            }))
+                          }
+                          aria-expanded={Boolean(expandedMapKeys[entry.key])}
+                        >
+                          <MapPin className="size-4" aria-hidden="true" />
+                          <span>
+                            {expandedMapKeys[entry.key] ? "Tutup peta" : "Peta"}
+                          </span>
+                        </button>
+                      )}
 
                     {entry.coordinator && (
                       <button
@@ -1520,6 +1579,13 @@ export default function AdminCoordinatorsStores({
                           </dd>
                         </div>
                       </dl>
+
+                      <StoreMapPreview
+                        lat={targetAddr.lat}
+                        lng={targetAddr.lng}
+                        label={activeStore?.nama || modalEntry.displayName}
+                        height={210}
+                      />
 
                       {addrPhotoUrls.length > 0 && (
                         <div className="grid grid-cols-3 gap-2">

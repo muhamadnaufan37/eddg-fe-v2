@@ -26,7 +26,9 @@ import {
   shipConsoleOrder,
   verifyPickupConsoleOrder,
   type BarokahiinMedia,
+  type ConsoleDispute,
   type ConsoleOrder,
+  type PaginatedList,
 } from "@/services/barokahiin";
 import {
   ConfirmDialog,
@@ -192,9 +194,10 @@ export default function CoordinatorOrders() {
   });
 
   const { items: orders, pagination } = unwrapList(ordersQuery.data);
-  const { items: disputes, pagination: disputePagination } = unwrapList(
-    disputesQuery.data,
-  );
+  const { items: disputes, pagination: disputePagination } =
+    unwrapList<ConsoleDispute>(
+      disputesQuery.data as PaginatedList<ConsoleDispute> | undefined,
+    );
 
   return (
     <div className="space-y-5">
@@ -416,7 +419,10 @@ export default function CoordinatorOrders() {
                               aria-hidden="true"
                             />
                           ) : (
-                            <PackageCheck className="size-4" aria-hidden="true" />
+                            <PackageCheck
+                              className="size-4"
+                              aria-hidden="true"
+                            />
                           )}
                           <span>
                             {prepareMut.isPending &&
@@ -514,7 +520,7 @@ export default function CoordinatorOrders() {
                 placeholder="Semua status komplain"
                 options={[
                   { value: "", label: "Semua status" },
-                  { value: "terbuka", label: "Terbuka" },
+                  { value: "dibuka", label: "Dibuka" },
                   { value: "ditanggapi", label: "Ditanggapi" },
                   { value: "diputus", label: "Diputus" },
                   { value: "selesai", label: "Selesai" },
@@ -543,7 +549,9 @@ export default function CoordinatorOrders() {
                       key={d.uuid}
                       className="rounded-xl border p-4"
                       style={{
-                        borderColor: selected ? "var(--indigo)" : "var(--garis)",
+                        borderColor: selected
+                          ? "var(--indigo)"
+                          : "var(--garis)",
                         backgroundColor: selected
                           ? "var(--indigo-muda)"
                           : "var(--putih)",
@@ -553,10 +561,18 @@ export default function CoordinatorOrders() {
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="brk-num text-sm font-bold">
-                              {d.order_code || d.uuid}
+                              {d.order?.kode_pesanan || d.order_code || d.uuid}
                             </span>
                             <StatusBadge value={d.status} />
                           </div>
+                          {d.buyer_name && (
+                            <p
+                              className="mt-0.5 text-xs"
+                              style={{ color: "var(--muted-brk)" }}
+                            >
+                              Pembeli: {d.buyer_name}
+                            </p>
+                          )}
                           <p className="mt-1 text-sm font-semibold">
                             Alasan: {d.alasan}
                           </p>
@@ -572,7 +588,8 @@ export default function CoordinatorOrders() {
                             className="mt-1 text-xs"
                             style={{ color: "var(--muted-brk)" }}
                           >
-                            Dibuat {formatDateId(d.created_at)}
+                            Dibuka{" "}
+                            {formatDateId(d.dibuka_pada || d.created_at)}
                             {d.response_deadline
                               ? ` · Batas tanggapan: ${formatDateId(d.response_deadline)}`
                               : ""}
@@ -591,11 +608,20 @@ export default function CoordinatorOrders() {
                         </div>
                         <button
                           type="button"
+                          disabled={
+                            d.status === "diputus" || d.status === "selesai"
+                          }
                           className={`brk-btn shrink-0 ${selected ? "brk-btn-primary" : "brk-btn-secondary"}`}
                           onClick={() => setDisputeUuid(d.uuid)}
                         >
                           <Send className="size-4" aria-hidden="true" />
-                          <span>{selected ? "Sedang dipilih" : "Tanggapi"}</span>
+                          <span>
+                            {d.status === "diputus" || d.status === "selesai"
+                              ? "Sudah diputus"
+                              : selected
+                                ? "Sedang dipilih"
+                                : "Tanggapi"}
+                          </span>
                         </button>
                       </div>
 
@@ -615,7 +641,11 @@ export default function CoordinatorOrders() {
                             >
                               <div className="flex items-center justify-between gap-2 font-semibold">
                                 <span className="capitalize">
-                                  {msg.sender_name || msg.sender_role}
+                                  {msg.sender?.nama ||
+                                    msg.user?.nama_lengkap ||
+                                    msg.sender_name ||
+                                    msg.sender_role ||
+                                    "Pengguna"}
                                 </span>
                                 <span style={{ color: "var(--muted-brk)" }}>
                                   {formatDateId(msg.created_at)}
@@ -666,7 +696,9 @@ export default function CoordinatorOrders() {
                 >
                   <span className="font-semibold">
                     Komplain terpilih:{" "}
-                    {disputes.find((d) => d.uuid === disputeUuid)?.order_code ||
+                    {disputes.find((d) => d.uuid === disputeUuid)?.order
+                      ?.kode_pesanan ||
+                      disputes.find((d) => d.uuid === disputeUuid)?.order_code ||
                       disputeUuid.slice(0, 8)}
                   </span>
                   <button
@@ -678,8 +710,12 @@ export default function CoordinatorOrders() {
                   </button>
                 </div>
               ) : (
-                <p className="text-xs italic" style={{ color: "var(--muted-brk)" }}>
-                  Belum ada komplain yang dipilih. Klik tombol <strong>Tanggapi</strong> pada salah satu komplain di atas.
+                <p
+                  className="text-xs italic"
+                  style={{ color: "var(--muted-brk)" }}
+                >
+                  Belum ada komplain yang dipilih. Klik tombol{" "}
+                  <strong>Tanggapi</strong> pada salah satu komplain di atas.
                 </p>
               )}
 
@@ -716,378 +752,458 @@ export default function CoordinatorOrders() {
       )}
 
       {/* Order Detail Modal (GET /console/orders/{uuid} with decrypted penerima/alamat, timeline & buyer rating) */}
-      {detailOrder && (() => {
-        const fullOrder: ConsoleOrder = {
-          ...detailOrder,
-          ...(orderDetailQuery.data ?? {}),
-        };
-        const serahMode =
-          fullOrder.serah ?? fullOrder.metode_serah ?? "kirim";
-        const kurirName = fullOrder.fulfillment?.kurir ?? fullOrder.kurir;
-        const resiNumber = fullOrder.fulfillment?.resi ?? fullOrder.resi;
-        const pickupCode =
-          fullOrder.fulfillment?.pickup_code ?? fullOrder.pickup_code;
-        const buktiKemasUrl =
-          fullOrder.fulfillment?.bukti_kemas_url ??
-          fullOrder.bukti_kemas_url;
-        const rev = fullOrder.review;
-        const ratingScore = rev?.rating ?? rev?.rating_barang ?? null;
-        const recipientName =
-          fullOrder.penerima?.nama ||
-          fullOrder.buyer_name_masked ||
-          "Pembeli terverifikasi";
-        const recipientPhone =
-          fullOrder.penerima?.kontak ||
-          fullOrder.penerima?.telepon ||
-          fullOrder.penerima?.no_hp ||
-          fullOrder.buyer_phone_masked;
-        const alamatObj = fullOrder.alamat;
-        const decryptedAddress = alamatObj
-          ? [
-              alamatObj.alamat_lengkap || alamatObj.jalan_nomor,
-              alamatObj.rt_rw,
-              alamatObj.kelurahan,
-              alamatObj.kecamatan,
-              alamatObj.kabupaten,
-              alamatObj.provinsi,
-              alamatObj.kode_pos,
-            ]
-              .filter(Boolean)
-              .join(", ") || alamatObj.ringkas
-          : fullOrder.shipping_address_summary;
+      {detailOrder &&
+        (() => {
+          const fullOrder: ConsoleOrder = {
+            ...detailOrder,
+            ...(orderDetailQuery.data ?? {}),
+          };
+          const serahMode =
+            fullOrder.serah ?? fullOrder.metode_serah ?? "kirim";
+          const kurirName = fullOrder.fulfillment?.kurir ?? fullOrder.kurir;
+          const resiNumber = fullOrder.fulfillment?.resi ?? fullOrder.resi;
+          const pickupCode =
+            fullOrder.fulfillment?.pickup_code ?? fullOrder.pickup_code;
+          const buktiKemasUrl =
+            fullOrder.fulfillment?.bukti_kemas_url ?? fullOrder.bukti_kemas_url;
+          const rev = fullOrder.review;
+          const ratingScore = rev?.rating ?? rev?.rating_barang ?? null;
+          const recipientName =
+            fullOrder.penerima?.nama ||
+            fullOrder.buyer_name_masked ||
+            "Pembeli terverifikasi";
+          const recipientPhone =
+            fullOrder.penerima?.kontak ||
+            fullOrder.penerima?.telepon ||
+            fullOrder.penerima?.no_hp ||
+            fullOrder.buyer_phone_masked;
+          const alamatObj = fullOrder.alamat;
+          const decryptedAddress = alamatObj
+            ? [
+                alamatObj.alamat_lengkap || alamatObj.jalan_nomor,
+                alamatObj.rt_rw,
+                alamatObj.kelurahan,
+                alamatObj.kecamatan,
+                alamatObj.kabupaten,
+                alamatObj.provinsi,
+                alamatObj.kode_pos,
+              ]
+                .filter(Boolean)
+                .join(", ") || alamatObj.ringkas
+            : fullOrder.shipping_address_summary;
 
-        return (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="brk-order-detail-title"
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2 sm:items-center sm:p-4"
-            onClick={() => setDetailOrder(null)}
-          >
+          return (
             <div
-              className="brk-float brk-safe-bottom max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-4xl border p-5 sm:p-6"
-              style={{
-                backgroundColor: "var(--putih)",
-                borderColor: "var(--garis)",
-                color: "var(--tinta)",
-              }}
-              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="brk-order-detail-title"
+              className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2 sm:items-center sm:p-4"
+              onClick={() => setDetailOrder(null)}
             >
               <div
-                className="flex items-start justify-between gap-3 border-b pb-3"
-                style={{ borderColor: "var(--garis)" }}
+                className="brk-float brk-safe-bottom max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-4xl border p-5 sm:p-6"
+                style={{
+                  backgroundColor: "var(--putih)",
+                  borderColor: "var(--garis)",
+                  color: "var(--tinta)",
+                }}
+                onClick={(e) => e.stopPropagation()}
               >
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      id="brk-order-detail-title"
-                      className="brk-display brk-num text-lg font-bold"
-                    >
-                      Pesanan {fullOrder.kode_pesanan}
-                    </span>
-                    <StatusBadge value={fullOrder.status} />
-                  </div>
-                  <p className="mt-0.5 text-xs" style={{ color: "var(--muted-brk)" }}>
-                    Dibuat {formatDateId(fullOrder.created_at)}, Metode serah:{" "}
-                    <strong>
-                      {serahMode === "ambil" ? "Ambil di toko" : "Kirim kurir"}
-                    </strong>
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Tutup detail pesanan"
-                  className="size-10 shrink-0 rounded-lg"
-                  onClick={() => setDetailOrder(null)}
-                >
-                  <X className="size-5" aria-hidden="true" />
-                </Button>
-              </div>
-
-              <div className="mt-4 space-y-4">
-                {(orderDetailQuery.isLoading || orderDetailQuery.isFetching) && (
-                  <div
-                    className="flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
-                    style={{
-                      backgroundColor: "var(--indigo-muda)",
-                      borderColor: "var(--indigo)",
-                      color: "var(--indigo)",
-                    }}
-                  >
-                    <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
-                    <span>
-                      Memuat detail pesanan, alamat lengkap, linimasa, dan rating pembeli...
-                    </span>
-                  </div>
-                )}
-
-                {/* Buyer Rating & Review */}
                 <div
-                  className="rounded-xl border p-4"
-                  style={{
-                    backgroundColor: ratingScore
-                      ? "var(--kunyit-muda)"
-                      : "var(--kertas)",
-                    borderColor: ratingScore ? "var(--kunyit)" : "var(--garis)",
-                  }}
+                  className="flex items-start justify-between gap-3 border-b pb-3"
+                  style={{ borderColor: "var(--garis)" }}
                 >
-                  <p className="text-xs font-bold" style={{ color: ratingScore ? "var(--peringatan-teks)" : "var(--muted-brk)" }}>
-                    Rating dan ulasan pembeli
-                  </p>
-                  {orderDetailQuery.isLoading && !ratingScore ? (
-                    <div
-                      className="mt-2 flex items-center gap-2 text-xs font-medium"
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        id="brk-order-detail-title"
+                        className="brk-display brk-num text-lg font-bold"
+                      >
+                        Pesanan {fullOrder.kode_pesanan}
+                      </span>
+                      <StatusBadge value={fullOrder.status} />
+                    </div>
+                    <p
+                      className="mt-0.5 text-xs"
                       style={{ color: "var(--muted-brk)" }}
                     >
-                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                      <span>Memuat rating dan ulasan pembeli...</span>
-                    </div>
-                  ) : ratingScore ? (
-                    <div className="mt-1.5 space-y-1">
-                      <div className="flex items-center gap-1">
-                        {[1, 2, 3, 4, 5].map((n) => (
-                          <Star
-                            key={n}
-                            className={`size-4 ${n <= ratingScore ? "fill-current" : "opacity-30"}`}
-                            style={{ color: "var(--peringatan-teks)" }}
-                            aria-hidden="true"
-                          />
-                        ))}
-                        <span
-                          className="brk-num ml-1 text-sm font-bold"
-                          style={{ color: "var(--peringatan-teks)" }}
-                        >
-                          {ratingScore} / 5
-                        </span>
-                        {rev?.rating_layanan ? (
-                          <span
-                            className="brk-num ml-2 text-xs"
-                            style={{ color: "var(--peringatan-teks)" }}
-                          >
-                            (Layanan: {rev.rating_layanan}/5)
-                          </span>
-                        ) : null}
-                      </div>
-                      {(rev?.komentar || rev?.teks) && (
-                        <p className="text-sm font-medium" style={{ color: "var(--tinta)" }}>
-                          "{rev.komentar || rev.teks}"
-                        </p>
-                      )}
-                      {rev?.created_at && (
-                        <p className="text-xs" style={{ color: "var(--muted-brk)" }}>
-                          Diulas pada {formatDateId(rev.created_at)}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="mt-1 text-xs" style={{ color: "var(--muted-brk)" }}>
-                      Pembeli belum memberikan rating atau ulasan untuk pesanan ini.
+                      Dibuat {formatDateId(fullOrder.created_at)}, Metode serah:{" "}
+                      <strong>
+                        {serahMode === "ambil"
+                          ? "Ambil di toko"
+                          : "Kirim kurir"}
+                      </strong>
                     </p>
-                  )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Tutup detail pesanan"
+                    className="size-10 shrink-0 rounded-lg"
+                    onClick={() => setDetailOrder(null)}
+                  >
+                    <X className="size-5" aria-hidden="true" />
+                  </Button>
                 </div>
 
-                {/* Items list */}
-                {fullOrder.items && fullOrder.items.length > 0 && (
+                <div className="mt-4 space-y-4">
+                  {(orderDetailQuery.isLoading ||
+                    orderDetailQuery.isFetching) && (
+                    <div
+                      className="flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
+                      style={{
+                        backgroundColor: "var(--indigo-muda)",
+                        borderColor: "var(--indigo)",
+                        color: "var(--indigo)",
+                      }}
+                    >
+                      <Loader2
+                        className="size-4 shrink-0 animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Memuat detail pesanan, alamat lengkap, linimasa, dan
+                        rating pembeli...
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Buyer Rating & Review */}
                   <div
                     className="rounded-xl border p-4"
-                    style={{ borderColor: "var(--garis)" }}
+                    style={{
+                      backgroundColor: ratingScore
+                        ? "var(--kunyit-muda)"
+                        : "var(--kertas)",
+                      borderColor: ratingScore
+                        ? "var(--kunyit)"
+                        : "var(--garis)",
+                    }}
                   >
-                    <p className="mb-2 text-xs font-bold" style={{ color: "var(--muted-brk)" }}>
-                      Barang dalam pesanan
+                    <p
+                      className="text-xs font-bold"
+                      style={{
+                        color: ratingScore
+                          ? "var(--peringatan-teks)"
+                          : "var(--muted-brk)",
+                      }}
+                    >
+                      Rating dan ulasan pembeli
                     </p>
-                    <ul className="space-y-2.5 text-sm">
-                      {fullOrder.items.map((it) => (
-                        <li
-                          key={it.uuid}
-                          className="flex items-center justify-between gap-3"
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            {it.cover_url && (
-                              <img
-                                src={it.cover_url}
-                                alt={it.judul}
-                                className="size-10 shrink-0 rounded-md object-cover"
-                              />
-                            )}
-                            <div className="min-w-0">
-                              <p className="truncate font-semibold">{it.judul}</p>
-                              <p className="brk-num text-xs" style={{ color: "var(--muted-brk)" }}>
-                                {it.kode_barang}
-                                {it.grade ? `, Grade ${it.grade}` : ""}
-                              </p>
-                            </div>
-                          </div>
-                          <span className="brk-num shrink-0 font-bold">
-                            {formatRupiah(it.price_idr)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {/* Shipping / Pickup details */}
-                <div
-                  className="grid grid-cols-1 gap-3 rounded-xl border p-4 text-sm sm:grid-cols-2"
-                  style={{
-                    backgroundColor: "var(--kertas)",
-                    borderColor: "var(--garis)",
-                  }}
-                >
-                  <div>
-                    <p className="text-xs font-bold" style={{ color: "var(--muted-brk)" }}>
-                      Penerima & tujuan
-                    </p>
-                    <p className="mt-1 font-semibold">{recipientName}</p>
-                    {recipientPhone && (
-                      <p className="brk-num text-xs" style={{ color: "var(--muted-brk)" }}>
-                        {recipientPhone}
-                      </p>
-                    )}
-                    {decryptedAddress && (
-                      <p className="mt-1 text-xs">{decryptedAddress}</p>
-                    )}
-                    {alamatObj?.patokan && (
-                      <p className="mt-0.5 text-xs" style={{ color: "var(--muted-brk)" }}>
-                        Patokan: {alamatObj.patokan}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <p className="text-xs font-bold" style={{ color: "var(--muted-brk)" }}>
-                      Pemenuhan
-                    </p>
-                    {serahMode === "kirim" ? (
-                      <div className="mt-1 space-y-1 text-xs">
-                        <p>
-                          Kurir: <strong>{kurirName || "Belum diisi"}</strong>
-                        </p>
-                        <p className="brk-num">
-                          Resi: <strong>{resiNumber || "Belum diisi"}</strong>
-                        </p>
-                        {buktiKemasUrl && (
-                          <a
-                            href={buktiKemasUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-block font-semibold underline"
-                            style={{ color: "var(--indigo)" }}
-                          >
-                            Lihat foto bukti kemas
-                          </a>
-                        )}
+                    {orderDetailQuery.isLoading && !ratingScore ? (
+                      <div
+                        className="mt-2 flex items-center gap-2 text-xs font-medium"
+                        style={{ color: "var(--muted-brk)" }}
+                      >
+                        <Loader2
+                          className="size-4 animate-spin"
+                          aria-hidden="true"
+                        />
+                        <span>Memuat rating dan ulasan pembeli...</span>
                       </div>
-                    ) : (
-                      <div className="mt-1 space-y-1 text-xs">
-                        <p>
-                          Kode ambil:{" "}
-                          <strong className="brk-num">
-                            {pickupCode || "Akan muncul saat Siap diambil"}
-                          </strong>
-                        </p>
-                        {fullOrder.fulfillment?.ambil_deadline && (
-                          <p>
-                            Batas ambil:{" "}
-                            {formatDateId(fullOrder.fulfillment.ambil_deadline)}
+                    ) : ratingScore ? (
+                      <div className="mt-1.5 space-y-1">
+                        <div className="flex items-center gap-1">
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <Star
+                              key={n}
+                              className={`size-4 ${n <= ratingScore ? "fill-current" : "opacity-30"}`}
+                              style={{ color: "var(--peringatan-teks)" }}
+                              aria-hidden="true"
+                            />
+                          ))}
+                          <span
+                            className="brk-num ml-1 text-sm font-bold"
+                            style={{ color: "var(--peringatan-teks)" }}
+                          >
+                            {ratingScore} / 5
+                          </span>
+                          {rev?.rating_layanan ? (
+                            <span
+                              className="brk-num ml-2 text-xs"
+                              style={{ color: "var(--peringatan-teks)" }}
+                            >
+                              (Layanan: {rev.rating_layanan}/5)
+                            </span>
+                          ) : null}
+                        </div>
+                        {(rev?.komentar || rev?.teks) && (
+                          <p
+                            className="text-sm font-medium"
+                            style={{ color: "var(--tinta)" }}
+                          >
+                            "{rev.komentar || rev.teks}"
+                          </p>
+                        )}
+                        {rev?.created_at && (
+                          <p
+                            className="text-xs"
+                            style={{ color: "var(--muted-brk)" }}
+                          >
+                            Diulas pada {formatDateId(rev.created_at)}
                           </p>
                         )}
                       </div>
+                    ) : (
+                      <p
+                        className="mt-1 text-xs"
+                        style={{ color: "var(--muted-brk)" }}
+                      >
+                        Pembeli belum memberikan rating atau ulasan untuk
+                        pesanan ini.
+                      </p>
                     )}
                   </div>
-                </div>
 
-                {/* Timeline status from GET /console/orders/{uuid} */}
-                {orderDetailQuery.isLoading && !fullOrder.timeline?.length ? (
-                  <div
-                    className="flex items-center gap-2 rounded-xl border p-4 text-xs"
-                    style={{ borderColor: "var(--garis)", color: "var(--muted-brk)" }}
-                  >
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    <span>Memuat linimasa status pesanan...</span>
-                  </div>
-                ) : fullOrder.timeline && fullOrder.timeline.length > 0 ? (
-                  <div
-                    className="rounded-xl border p-4"
-                    style={{ borderColor: "var(--garis)" }}
-                  >
-                    <p className="mb-2 text-xs font-bold" style={{ color: "var(--muted-brk)" }}>
-                      Linimasa pesanan
-                    </p>
-                    <ol className="space-y-2 text-xs">
-                      {fullOrder.timeline.map((t, idx) => (
-                        <li
-                          key={idx}
-                          className="flex flex-wrap items-center justify-between gap-2 border-b pb-1.5 last:border-b-0 last:pb-0"
-                          style={{ borderColor: "var(--garis)" }}
-                        >
-                          <span className="font-semibold">
-                            {t.label || (t.status ? t.status.replaceAll("_", " ") : "Status")}
-                            {t.keterangan ? `: ${t.keterangan}` : ""}
-                          </span>
-                          <span className="brk-num" style={{ color: "var(--muted-brk)" }}>
-                            {formatDateId(t.timestamp || t.waktu || t.at)}
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                ) : null}
-
-                {/* Price breakdown */}
-                <dl
-                  className="space-y-1.5 rounded-xl border p-4 text-sm"
-                  style={{ borderColor: "var(--garis)" }}
-                >
-                  <div className="flex justify-between">
-                    <dt style={{ color: "var(--muted-brk)" }}>Subtotal barang</dt>
-                    <dd className="brk-num font-semibold">
-                      {formatRupiah(fullOrder.subtotal_idr)}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt style={{ color: "var(--muted-brk)" }}>Ongkir</dt>
-                    <dd className="brk-num">{formatRupiah(fullOrder.shipping_idr)}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt style={{ color: "var(--muted-brk)" }}>Biaya kemas</dt>
-                    <dd className="brk-num">{formatRupiah(fullOrder.packaging_idr)}</dd>
-                  </div>
-                  {(fullOrder.rounding_charity_idr ?? 0) > 0 && (
-                    <div className="flex justify-between">
-                      <dt style={{ color: "var(--daun)" }}>Pembulatan Kebaikan</dt>
-                      <dd className="brk-num font-semibold" style={{ color: "var(--daun)" }}>
-                        {formatRupiah(fullOrder.rounding_charity_idr)}
-                      </dd>
+                  {/* Items list */}
+                  {fullOrder.items && fullOrder.items.length > 0 && (
+                    <div
+                      className="rounded-xl border p-4"
+                      style={{ borderColor: "var(--garis)" }}
+                    >
+                      <p
+                        className="mb-2 text-xs font-bold"
+                        style={{ color: "var(--muted-brk)" }}
+                      >
+                        Barang dalam pesanan
+                      </p>
+                      <ul className="space-y-2.5 text-sm">
+                        {fullOrder.items.map((it) => (
+                          <li
+                            key={it.uuid}
+                            className="flex items-center justify-between gap-3"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              {it.cover_url && (
+                                <img
+                                  src={it.cover_url}
+                                  alt={it.judul}
+                                  className="size-10 shrink-0 rounded-md object-cover"
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold">
+                                  {it.judul}
+                                </p>
+                                <p
+                                  className="brk-num text-xs"
+                                  style={{ color: "var(--muted-brk)" }}
+                                >
+                                  {it.kode_barang}
+                                  {it.grade ? `, Grade ${it.grade}` : ""}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="brk-num shrink-0 font-bold">
+                              {formatRupiah(it.price_idr)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   )}
+
+                  {/* Shipping / Pickup details */}
                   <div
-                    className="flex justify-between border-t pt-2 text-base font-bold"
+                    className="grid grid-cols-1 gap-3 rounded-xl border p-4 text-sm sm:grid-cols-2"
+                    style={{
+                      backgroundColor: "var(--kertas)",
+                      borderColor: "var(--garis)",
+                    }}
+                  >
+                    <div>
+                      <p
+                        className="text-xs font-bold"
+                        style={{ color: "var(--muted-brk)" }}
+                      >
+                        Penerima & tujuan
+                      </p>
+                      <p className="mt-1 font-semibold">{recipientName}</p>
+                      {recipientPhone && (
+                        <p
+                          className="brk-num text-xs"
+                          style={{ color: "var(--muted-brk)" }}
+                        >
+                          {recipientPhone}
+                        </p>
+                      )}
+                      {decryptedAddress && (
+                        <p className="mt-1 text-xs">{decryptedAddress}</p>
+                      )}
+                      {alamatObj?.patokan && (
+                        <p
+                          className="mt-0.5 text-xs"
+                          style={{ color: "var(--muted-brk)" }}
+                        >
+                          Patokan: {alamatObj.patokan}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <p
+                        className="text-xs font-bold"
+                        style={{ color: "var(--muted-brk)" }}
+                      >
+                        Pemenuhan
+                      </p>
+                      {serahMode === "kirim" ? (
+                        <div className="mt-1 space-y-1 text-xs">
+                          <p>
+                            Kurir: <strong>{kurirName || "Belum diisi"}</strong>
+                          </p>
+                          <p className="brk-num">
+                            Resi: <strong>{resiNumber || "Belum diisi"}</strong>
+                          </p>
+                          {buktiKemasUrl && (
+                            <a
+                              href={buktiKemasUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-block font-semibold underline"
+                              style={{ color: "var(--indigo)" }}
+                            >
+                              Lihat foto bukti kemas
+                            </a>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="mt-1 space-y-1 text-xs">
+                          <p>
+                            Kode ambil:{" "}
+                            <strong className="brk-num">
+                              {pickupCode || "Akan muncul saat Siap diambil"}
+                            </strong>
+                          </p>
+                          {fullOrder.fulfillment?.ambil_deadline && (
+                            <p>
+                              Batas ambil:{" "}
+                              {formatDateId(
+                                fullOrder.fulfillment.ambil_deadline,
+                              )}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Timeline status from GET /console/orders/{uuid} */}
+                  {orderDetailQuery.isLoading && !fullOrder.timeline?.length ? (
+                    <div
+                      className="flex items-center gap-2 rounded-xl border p-4 text-xs"
+                      style={{
+                        borderColor: "var(--garis)",
+                        color: "var(--muted-brk)",
+                      }}
+                    >
+                      <Loader2
+                        className="size-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>Memuat linimasa status pesanan...</span>
+                    </div>
+                  ) : fullOrder.timeline && fullOrder.timeline.length > 0 ? (
+                    <div
+                      className="rounded-xl border p-4"
+                      style={{ borderColor: "var(--garis)" }}
+                    >
+                      <p
+                        className="mb-2 text-xs font-bold"
+                        style={{ color: "var(--muted-brk)" }}
+                      >
+                        Linimasa pesanan
+                      </p>
+                      <ol className="space-y-2 text-xs">
+                        {fullOrder.timeline.map((t, idx) => (
+                          <li
+                            key={idx}
+                            className="flex flex-wrap items-center justify-between gap-2 border-b pb-1.5 last:border-b-0 last:pb-0"
+                            style={{ borderColor: "var(--garis)" }}
+                          >
+                            <span className="font-semibold">
+                              {t.label ||
+                                (t.status
+                                  ? t.status.replaceAll("_", " ")
+                                  : "Status")}
+                              {t.keterangan ? `: ${t.keterangan}` : ""}
+                            </span>
+                            <span
+                              className="brk-num"
+                              style={{ color: "var(--muted-brk)" }}
+                            >
+                              {formatDateId(t.timestamp || t.waktu || t.at)}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  ) : null}
+
+                  {/* Price breakdown */}
+                  <dl
+                    className="space-y-1.5 rounded-xl border p-4 text-sm"
                     style={{ borderColor: "var(--garis)" }}
                   >
-                    <dt>Total dibayar</dt>
-                    <dd className="brk-display brk-num">
-                      {formatRupiah(fullOrder.total_idr)}
-                    </dd>
-                  </div>
-                </dl>
+                    <div className="flex justify-between">
+                      <dt style={{ color: "var(--muted-brk)" }}>
+                        Subtotal barang
+                      </dt>
+                      <dd className="brk-num font-semibold">
+                        {formatRupiah(fullOrder.subtotal_idr)}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt style={{ color: "var(--muted-brk)" }}>Ongkir</dt>
+                      <dd className="brk-num">
+                        {formatRupiah(fullOrder.shipping_idr)}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt style={{ color: "var(--muted-brk)" }}>Biaya kemas</dt>
+                      <dd className="brk-num">
+                        {formatRupiah(fullOrder.packaging_idr)}
+                      </dd>
+                    </div>
+                    {(fullOrder.rounding_charity_idr ?? 0) > 0 && (
+                      <div className="flex justify-between">
+                        <dt style={{ color: "var(--daun)" }}>
+                          Pembulatan Kebaikan
+                        </dt>
+                        <dd
+                          className="brk-num font-semibold"
+                          style={{ color: "var(--daun)" }}
+                        >
+                          {formatRupiah(fullOrder.rounding_charity_idr)}
+                        </dd>
+                      </div>
+                    )}
+                    <div
+                      className="flex justify-between border-t pt-2 text-base font-bold"
+                      style={{ borderColor: "var(--garis)" }}
+                    >
+                      <dt>Total dibayar</dt>
+                      <dd className="brk-display brk-num">
+                        {formatRupiah(fullOrder.total_idr)}
+                      </dd>
+                    </div>
+                  </dl>
 
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    className="brk-btn brk-btn-secondary"
-                    onClick={() => setDetailOrder(null)}
-                  >
-                    Tutup
-                  </button>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      className="brk-btn brk-btn-secondary"
+                      onClick={() => setDetailOrder(null)}
+                    >
+                      Tutup
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        );
-      })()}
+          );
+        })()}
 
       {/* Verify Pickup Code Modal */}
       <ConfirmDialog

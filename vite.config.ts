@@ -83,6 +83,11 @@ export default defineConfig(({ mode }) => {
               secure: false,
               cookieDomainRewrite: "",
             },
+            "/storage": {
+              target: apiUrl,
+              changeOrigin: true,
+              secure: false,
+            },
           }
         : undefined,
     },
