@@ -216,6 +216,8 @@ export interface CreateConsoleItemPayload {
   dim_h_cm: number;
   ref_new_price_idr: number;
   price_idr: number;
+  stok_awal?: number;
+  stok_tersedia?: number;
   lokasi_penyimpanan: string;
   serial_imei?: string;
 }
@@ -525,4 +527,79 @@ export const submitProgramReport = (
     CONSOLE_BASE,
     `/programs/${encodeURIComponent(programUuid)}/reports`,
     payload,
+  );
+
+// --- 2.9 In-App Notifications & Product Q&A Discussions ---
+
+export interface BarokahiinNotificationItem {
+  uuid: string;
+  tipe: string;
+  judul: string;
+  pesan: string;
+  action_url?: string | null;
+  wa_sent?: boolean;
+  read_at?: string | null;
+  created_at?: string;
+}
+
+export interface BarokahiinNotificationsResponse {
+  unread_count: number;
+  items: BarokahiinNotificationItem[];
+}
+
+export interface ConsoleItemDiscussionEntry {
+  uuid: string;
+  item_id: number;
+  sender_role: "pembeli" | "koordinator" | "admin" | string;
+  sender_name: string;
+  pesan: string;
+  created_at?: string;
+  item?: {
+    uuid: string;
+    kode_barang: string;
+    judul: string;
+    slug?: string | null;
+  } | null;
+  replies?: Array<{
+    uuid: string;
+    sender_role: string;
+    sender_name: string;
+    pesan: string;
+    created_at?: string;
+  }>;
+}
+
+const NOTIF_BASE = "/api/v1/barokahiin/notifications";
+
+export const getBarokahiinNotifications = () =>
+  getApiData<BarokahiinNotificationsResponse>(NOTIF_BASE, "");
+
+export const markBarokahiinNotificationRead = (uuid: string) =>
+  postApiData<BarokahiinNotificationItem>(
+    NOTIF_BASE,
+    `/${encodeURIComponent(uuid)}/read`,
+    {},
+  );
+
+export const markAllBarokahiinNotificationsRead = () =>
+  postApiData<{ unread_count: number }>(NOTIF_BASE, "/read-all", {});
+
+export const getConsoleDiscussions = (
+  params: { unanswered?: boolean; page?: number; per_page?: number } = {},
+) =>
+  getApiData<PaginatedList<ConsoleItemDiscussionEntry>>(
+    CONSOLE_BASE,
+    "/discussions",
+    {
+      ...(params.unanswered ? { unanswered: 1 } : {}),
+      page: params.page,
+      per_page: params.per_page,
+    },
+  );
+
+export const replyConsoleDiscussion = (uuid: string, pesan: string) =>
+  postApiData(
+    CONSOLE_BASE,
+    `/discussions/${encodeURIComponent(uuid)}/reply`,
+    { pesan },
   );

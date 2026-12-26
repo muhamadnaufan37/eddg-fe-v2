@@ -543,6 +543,8 @@ export interface ConsoleItem {
   pickup_only?: boolean;
   ref_new_price_idr: number;
   price_idr: number;
+  stok_awal?: number;
+  stok_tersedia?: number;
   guideline_min_idr?: number | null;
   guideline_max_idr?: number | null;
   lokasi_penyimpanan?: string | null;

@@ -52,10 +52,12 @@ import AdminDonationRequests from "./admin/AdminDonationRequests";
 import AdminReviewQueue from "./admin/AdminReviewQueue";
 import AdminCoordinatorsStores from "./admin/AdminCoordinatorsStores";
 import AdminFinanceDisputes from "./admin/AdminFinanceDisputes";
+import { ConsoleNotificationBell } from "./components/ui/ConsoleNotificationBell";
 import AdminCharity from "./admin/AdminCharity";
 import AdminConfigAndAudit from "./admin/AdminConfigAndAudit";
 import AdminMasterData from "./admin/AdminMasterData";
 import AdminVouchers from "./admin/AdminVouchers";
+import { BASE_TITLE } from "@/store/actions";
 
 type WorkspaceMode = "coordinator" | "admin";
 
@@ -82,7 +84,8 @@ const COORDINATOR_NAV: NavItem<CoordinatorTab>[] = [
     label: "Barang dan SOP",
     shortLabel: "Barang",
     group: "Operasional",
-    subtitle: "Catat barang donasi, isi checklist SOP kamera-first, dan cetak label QR.",
+    subtitle:
+      "Catat barang donasi, isi checklist SOP kamera-first, dan cetak label QR.",
     icon: Package,
   },
   {
@@ -90,7 +93,8 @@ const COORDINATOR_NAV: NavItem<CoordinatorTab>[] = [
     label: "Pesanan dan Komplain",
     shortLabel: "Pesanan",
     group: "Operasional",
-    subtitle: "Siapkan pesanan dalam 48 jam, verifikasi kode ambil, atau kirim kurir.",
+    subtitle:
+      "Siapkan pesanan dalam 48 jam, verifikasi kode ambil, atau kirim kurir.",
     icon: ClipboardList,
   },
   {
@@ -98,7 +102,8 @@ const COORDINATOR_NAV: NavItem<CoordinatorTab>[] = [
     label: "Donatur",
     shortLabel: "Donatur",
     group: "Operasional",
-    subtitle: "Catat donatur wilayah serta persetujuan jual dan publikasi media.",
+    subtitle:
+      "Catat donatur wilayah serta persetujuan jual dan publikasi media.",
     icon: Users,
   },
   {
@@ -106,7 +111,8 @@ const COORDINATOR_NAV: NavItem<CoordinatorTab>[] = [
     label: "Toko saya",
     shortLabel: "Toko",
     group: "Toko dan Keuangan",
-    subtitle: "Kelola profil toko, verifikasi alamat V1–V8, jeda cuti, dan Skor Toko.",
+    subtitle:
+      "Kelola profil toko, verifikasi alamat V1–V8, jeda cuti, dan Skor Toko.",
     icon: Store,
   },
   {
@@ -114,7 +120,8 @@ const COORDINATOR_NAV: NavItem<CoordinatorTab>[] = [
     label: "Dompet dan Penarikan",
     shortLabel: "Dompet",
     group: "Toko dan Keuangan",
-    subtitle: "Pantau saldo Tertunda/Tersedia, atur alokasi Charity, dan tarik saldo.",
+    subtitle:
+      "Pantau saldo Tertunda/Tersedia, atur alokasi Charity, dan tarik saldo.",
     icon: Wallet,
   },
   {
@@ -122,7 +129,8 @@ const COORDINATOR_NAV: NavItem<CoordinatorTab>[] = [
     label: "Program Charity",
     shortLabel: "Charity",
     group: "Toko dan Keuangan",
-    subtitle: "Ajukan program sosial, pencairan Dompet Program, dan laporan penggunaan dana.",
+    subtitle:
+      "Ajukan program sosial, pencairan Dompet Program, dan laporan penggunaan dana.",
     icon: HeartHandshake,
   },
   {
@@ -130,7 +138,8 @@ const COORDINATOR_NAV: NavItem<CoordinatorTab>[] = [
     label: "Panduan dan Aturan",
     shortLabel: "Panduan",
     group: "Rujukan",
-    subtitle: "Standar SLA, Level 1–3, Grade A/B/C, V1–V8, dan 10 butir Kode Etik.",
+    subtitle:
+      "Standar SLA, Level 1–3, Grade A/B/C, V1–V8, dan 10 butir Kode Etik.",
     icon: BookOpen,
   },
 ];
@@ -141,7 +150,8 @@ const ADMIN_NAV: NavItem<AdminTab>[] = [
     label: "Dasbor Admin",
     shortLabel: "Dasbor",
     group: "Pengawasan",
-    subtitle: "Antrean review, verifikasi alamat, komplain, penarikan, dan status ledger.",
+    subtitle:
+      "Antrean review, verifikasi alamat, komplain, penarikan, dan status ledger.",
     icon: LayoutDashboard,
   },
   {
@@ -149,7 +159,8 @@ const ADMIN_NAV: NavItem<AdminTab>[] = [
     label: "Antrean Review",
     shortLabel: "Review",
     group: "Pengawasan",
-    subtitle: "Tinjau media bukti & hasil SOP berdampingan serta audit sampling.",
+    subtitle:
+      "Tinjau media bukti & hasil SOP berdampingan serta audit sampling.",
     icon: ClipboardCheck,
   },
   {
@@ -157,7 +168,8 @@ const ADMIN_NAV: NavItem<AdminTab>[] = [
     label: "Pengajuan Donasi",
     shortLabel: "Donasi",
     group: "Pengawasan",
-    subtitle: "Pantau pengajuan donasi barang lintas wilayah dan tugaskan koordinator.",
+    subtitle:
+      "Pantau pengajuan donasi barang lintas wilayah dan tugaskan koordinator.",
     icon: Truck,
   },
   {
@@ -165,7 +177,8 @@ const ADMIN_NAV: NavItem<AdminTab>[] = [
     label: "Koordinator dan Toko",
     shortLabel: "Toko",
     group: "Pengawasan",
-    subtitle: "Verifikasi alamat toko V1–V8, moderasi toko, level, dan sanksi koordinator.",
+    subtitle:
+      "Verifikasi alamat toko V1–V8, moderasi toko, level, dan sanksi koordinator.",
     icon: Store,
   },
   {
@@ -173,7 +186,8 @@ const ADMIN_NAV: NavItem<AdminTab>[] = [
     label: "Voucher Promo",
     shortLabel: "Voucher",
     group: "Keuangan dan Charity",
-    subtitle: "Buat dan kelola voucher potongan tetap, persentase, atau gratis ongkir.",
+    subtitle:
+      "Buat dan kelola voucher potongan tetap, persentase, atau gratis ongkir.",
     icon: Ticket,
   },
   {
@@ -181,7 +195,8 @@ const ADMIN_NAV: NavItem<AdminTab>[] = [
     label: "Keuangan dan Komplain",
     shortLabel: "Keuangan",
     group: "Keuangan dan Charity",
-    subtitle: "Proses penarikan, rekonsiliasi & koreksi ledger, serta putusan komplain.",
+    subtitle:
+      "Proses penarikan, rekonsiliasi & koreksi ledger, serta putusan komplain.",
     icon: Wallet,
   },
   {
@@ -189,7 +204,8 @@ const ADMIN_NAV: NavItem<AdminTab>[] = [
     label: "Charity dan Pool",
     shortLabel: "Charity",
     group: "Keuangan dan Charity",
-    subtitle: "Setujui program Charity, alokasi Dana Kegiatan wilayah, dan pencairan.",
+    subtitle:
+      "Setujui program Charity, alokasi Dana Kegiatan wilayah, dan pencairan.",
     icon: HeartHandshake,
   },
   {
@@ -197,7 +213,8 @@ const ADMIN_NAV: NavItem<AdminTab>[] = [
     label: "Master Data",
     shortLabel: "Master",
     group: "Pengaturan",
-    subtitle: "Kelola kategori, template & butir SOP kurasi, panduan harga, dan tabel ongkir.",
+    subtitle:
+      "Kelola kategori, template & butir SOP kurasi, panduan harga, dan tabel ongkir.",
     icon: Database,
   },
   {
@@ -205,7 +222,8 @@ const ADMIN_NAV: NavItem<AdminTab>[] = [
     label: "Konfigurasi dan Audit",
     shortLabel: "Sistem",
     group: "Pengaturan",
-    subtitle: "Skema bagi hasil 5 bagian, parameter sistem, halaman statis, dan audit log.",
+    subtitle:
+      "Skema bagi hasil 5 bagian, parameter sistem, halaman statis, dan audit log.",
     icon: Settings2,
   },
 ];
@@ -281,8 +299,13 @@ export default function BarokahiinConsolePage() {
     setMobileMoreOpen(false);
   };
 
+  document.title = BASE_TITLE + "Barokahiin Console - " + activeNavMeta.label;
+
   return (
-    <div className="barokahiin-console min-h-[calc(100dvh-64px)] rounded-2xl border" style={{ borderColor: "var(--garis)" }}>
+    <div
+      className="barokahiin-console min-h-[calc(100dvh-64px)] rounded-2xl border"
+      style={{ borderColor: "var(--garis)" }}
+    >
       <div className="flex min-h-[calc(100dvh-64px)] w-full">
         {/* Desktop Collapsible Sidebar (>= 1280px so it never cramps alongside outer app sidebar) */}
         <aside
@@ -302,10 +325,16 @@ export default function BarokahiinConsolePage() {
           >
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <p className="brk-display truncate text-lg font-bold" style={{ color: "var(--indigo)" }}>
+                <p
+                  className="brk-display truncate text-lg font-bold"
+                  style={{ color: "var(--indigo)" }}
+                >
                   Barokahiin
                 </p>
-                <p className="truncate text-xs" style={{ color: "var(--muted-brk)" }}>
+                <p
+                  className="truncate text-xs"
+                  style={{ color: "var(--muted-brk)" }}
+                >
                   {mode === "admin" ? "Konsol Admin" : "Konsol Koordinator"}
                 </p>
               </div>
@@ -379,7 +408,10 @@ export default function BarokahiinConsolePage() {
                               style={{ backgroundColor: "var(--indigo-muda)" }}
                             />
                           )}
-                          <Icon className="size-5 shrink-0" aria-hidden="true" />
+                          <Icon
+                            className="size-5 shrink-0"
+                            aria-hidden="true"
+                          />
                           {!sidebarCollapsed && (
                             <span className="truncate">{item.label}</span>
                           )}
@@ -465,6 +497,7 @@ export default function BarokahiinConsolePage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <ConsoleNotificationBell />
                 {getStorefrontUrl() && (
                   <a
                     href={getStorefrontUrl()!}
@@ -509,7 +542,9 @@ export default function BarokahiinConsolePage() {
                         ? "var(--indigo-btn)"
                         : "var(--kertas)",
                       color: active ? "#ffffff" : "var(--tinta)",
-                      borderColor: active ? "var(--indigo-btn)" : "var(--garis)",
+                      borderColor: active
+                        ? "var(--indigo-btn)"
+                        : "var(--garis)",
                     }}
                   >
                     <Icon className="size-4" aria-hidden="true" />
@@ -555,7 +590,9 @@ export default function BarokahiinConsolePage() {
                     <AdminDashboard onNavigate={handleAdminNavigate} />
                   )}
                   {adminTab === "review" && <AdminReviewQueue />}
-                  {adminTab === "donation-requests" && <AdminDonationRequests />}
+                  {adminTab === "donation-requests" && (
+                    <AdminDonationRequests />
+                  )}
                   {adminTab === "coordinators" && (
                     <AdminCoordinatorsStores
                       key={adminCoordFilter}

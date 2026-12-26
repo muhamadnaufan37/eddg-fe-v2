@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  MessageCircleQuestion,
   Package,
   Pencil,
   Plus,
@@ -31,6 +32,7 @@ import {
   createConsoleItem,
   deleteConsoleMedia,
   getConsoleCategories,
+  getConsoleDiscussions,
   getConsoleDonors,
   getConsoleItem,
   getConsoleItemSop,
@@ -42,6 +44,7 @@ import {
   getConsoleStore,
   parseBarokahiinError,
   republishConsoleItem,
+  replyConsoleDiscussion,
   submitConsoleItem,
   updateConsoleItem,
   updateConsoleItemSopCheck,
@@ -101,6 +104,7 @@ interface ItemDraftForm {
   dim_h_cm: string;
   ref_new_price_idr: string;
   price_idr: string;
+  stok_tersedia: string;
   lokasi_penyimpanan: string;
   serial_imei: string;
 }
@@ -121,6 +125,7 @@ const emptyDraft: ItemDraftForm = {
   dim_h_cm: "10",
   ref_new_price_idr: "200000",
   price_idr: "85000",
+  stok_tersedia: "1",
   lokasi_penyimpanan: "",
   serial_imei: "",
 };
@@ -141,6 +146,9 @@ export default function CoordinatorItems({
   const [gradeFilter, setGradeFilter] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [listSubTab, setListSubTab] = useState<"items" | "discussions">("items");
+  const [onlyUnansweredQna, setOnlyUnansweredQna] = useState(false);
+  const [qnaReplies, setQnaReplies] = useState<Record<string, string>>({});
 
   // Active editor state
   const [editorMode, setEditorMode] = useState<"list" | "form">("list");
@@ -513,6 +521,8 @@ export default function CoordinatorItems({
         dim_h_cm: Number(form.dim_h_cm) || 0,
         ref_new_price_idr: Number(form.ref_new_price_idr) || 0,
         price_idr: Number(form.price_idr) || 0,
+        stok_awal: Math.max(1, Number(form.stok_tersedia) || 1),
+        stok_tersedia: Math.max(0, Number(form.stok_tersedia) ?? 1),
         lokasi_penyimpanan: form.lokasi_penyimpanan.trim(),
         serial_imei: form.serial_imei.trim() || undefined,
       };
@@ -571,6 +581,31 @@ export default function CoordinatorItems({
     onError: (err) => toast.error(parseBarokahiinError(err).message),
   });
 
+  const batchPassSopMut = useMutation({
+    mutationFn: async (codes: string[]) => {
+      if (!editingItem?.uuid || codes.length === 0) return 0;
+      await Promise.all(
+        codes.map((code) =>
+          updateConsoleItemSopCheck(editingItem.uuid, code, {
+            nilai: true,
+            media_id: null,
+            teks_keterbukaan: disclosureByCode[code] || null,
+          }),
+        ),
+      );
+      return codes.length;
+    },
+    onSuccess: (count) => {
+      if (count > 0) {
+        toast.success(`${count} butir pemeriksaan non-media berhasil diluluskan`);
+      }
+      void queryClient.invalidateQueries({
+        queryKey: ["barokahiin", "console", "item-sop", editingItem?.uuid],
+      });
+    },
+    onError: (err) => toast.error(parseBarokahiinError(err).message),
+  });
+
   const submitReviewMut = useMutation({
     mutationFn: () => submitConsoleItem(editingItem!.uuid),
     onSuccess: () => {
@@ -607,6 +642,29 @@ export default function CoordinatorItems({
       toast.success("Barang diterbitkan ulang");
       void queryClient.invalidateQueries({
         queryKey: ["barokahiin", "console", "items"],
+      });
+    },
+    onError: (err) => toast.error(parseBarokahiinError(err).message),
+  });
+
+  const discussionsQuery = useQuery({
+    queryKey: ["barokahiin", "console", "discussions", onlyUnansweredQna],
+    queryFn: () =>
+      getConsoleDiscussions({
+        unanswered: onlyUnansweredQna,
+        per_page: 30,
+      }),
+    enabled: editorMode === "list" && listSubTab === "discussions",
+  });
+
+  const replyDiscussionMut = useMutation({
+    mutationFn: ({ uuid, pesan }: { uuid: string; pesan: string }) =>
+      replyConsoleDiscussion(uuid, pesan),
+    onSuccess: (_, vars) => {
+      setQnaReplies((prev) => ({ ...prev, [vars.uuid]: "" }));
+      toast.success("Jawaban tanya-jawab berhasil dikirim");
+      void queryClient.invalidateQueries({
+        queryKey: ["barokahiin", "console", "discussions"],
       });
     },
     onError: (err) => toast.error(parseBarokahiinError(err).message),
@@ -694,6 +752,7 @@ export default function CoordinatorItems({
       dim_h_cm: String(item.dim_h_cm ?? 10),
       ref_new_price_idr: String(item.ref_new_price_idr ?? 0),
       price_idr: String(item.price_idr ?? 0),
+      stok_tersedia: String(item.stok_tersedia ?? item.stok_awal ?? 1),
       lokasi_penyimpanan: item.lokasi_penyimpanan ?? "",
       serial_imei: item.serial_imei ?? "",
     });
@@ -821,27 +880,67 @@ export default function CoordinatorItems({
           className="grid grid-cols-2 gap-2 sm:grid-cols-4"
         >
           {[
-            { step: 1 as const, label: "1. Donatur dan kategori" },
-            { step: 2 as const, label: "2. Data publik dan harga" },
-            { step: 3 as const, label: "3. SOP dan kamera" },
-            { step: 4 as const, label: "4. Pratinjau dan ajukan" },
-          ].map((s) => (
-            <button
-              key={s.step}
-              type="button"
-              onClick={() => setActiveStep(s.step)}
-              className="brk-btn text-left text-sm"
-              style={{
-                backgroundColor:
-                  activeStep === s.step ? "var(--indigo-btn)" : "var(--putih)",
-                color: activeStep === s.step ? "#ffffff" : "var(--tinta)",
-                borderColor:
-                  activeStep === s.step ? "var(--indigo-btn)" : "var(--garis)",
-              }}
-            >
-              {s.label}
-            </button>
-          ))}
+            {
+              step: 1 as const,
+              label: "1. Donatur & kategori",
+              done: Boolean(form.donor_uuid && form.category_id && selectedDonorConsentsOk),
+            },
+            {
+              step: 2 as const,
+              label: "2. Data publik & harga",
+              done: Boolean(
+                editingItem?.uuid &&
+                  form.judul.trim().length >= 3 &&
+                  (form.noDefectConfirmed || form.kekurangan.trim().length >= 3),
+              ),
+            },
+            {
+              step: 3 as const,
+              label: "3. Pemeriksaan & foto",
+              done: Boolean(
+                sopChecks.length > 0 &&
+                  passedCount === sopChecks.length &&
+                  editMediaList.length > 0,
+              ),
+            },
+            {
+              step: 4 as const,
+              label: "4. Pratinjau & ajukan",
+              done: canSubmitReview,
+            },
+          ].map((s) => {
+            const isActive = activeStep === s.step;
+            return (
+              <button
+                key={s.step}
+                type="button"
+                onClick={() => setActiveStep(s.step)}
+                className="brk-btn justify-between text-left text-xs sm:text-sm"
+                style={{
+                  backgroundColor: isActive
+                    ? "var(--indigo-btn)"
+                    : s.done
+                      ? "var(--daun-muda)"
+                      : "var(--putih)",
+                  color: isActive
+                    ? "#ffffff"
+                    : s.done
+                      ? "var(--daun)"
+                      : "var(--tinta)",
+                  borderColor: isActive
+                    ? "var(--indigo-btn)"
+                    : s.done
+                      ? "var(--daun)"
+                      : "var(--garis)",
+                }}
+              >
+                <span className="truncate font-semibold">{s.label}</span>
+                {s.done && (
+                  <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })}
         </nav>
 
         {activeStep === 1 && (
@@ -1323,8 +1422,62 @@ export default function CoordinatorItems({
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <FieldWrapper
+                  id="itm-stok"
+                  label="Jumlah stok barang / Qty"
+                  required
+                  helper="Isi 1 untuk barang unik satuan, atau lebih dari 1 bila terdapat beberapa unit barang identik dengan kondisi sama."
+                >
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Kurangi jumlah stok"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          stok_tersedia: String(
+                            Math.max(1, (Number(prev.stok_tersedia) || 1) - 1),
+                          ),
+                        }))
+                      }
+                      className="brk-btn brk-btn-secondary min-h-11 px-3.5 text-base font-bold"
+                    >
+                      -
+                    </button>
+                    <input
+                      id="itm-stok"
+                      type="number"
+                      min={0}
+                      max={999}
+                      className="brk-input brk-num text-center font-bold"
+                      value={form.stok_tersedia}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          stok_tersedia: e.target.value,
+                        }))
+                      }
+                    />
+                    <button
+                      type="button"
+                      aria-label="Tambah jumlah stok"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          stok_tersedia: String(
+                            Math.min(999, (Number(prev.stok_tersedia) || 1) + 1),
+                          ),
+                        }))
+                      }
+                      className="brk-btn brk-btn-secondary min-h-11 px-3.5 text-base font-bold"
+                    >
+                      +
+                    </button>
+                  </div>
+                </FieldWrapper>
+
+                <FieldWrapper
                   id="itm-loc"
-                  label="Lokasi penyimpanan fisik (U13)"
+                  label="Lokasi penyimpanan fisik"
                   required
                 >
                   <input
@@ -1609,6 +1762,40 @@ export default function CoordinatorItems({
                           />
                           <span>Tampilkan yang belum selesai saja</span>
                         </label>
+                        {(() => {
+                          const pendingNonMediaCodes = sopChecks
+                            .filter(
+                              (c) =>
+                                !(c.lulus || c.nilai === true) &&
+                                c.tipe_bukti !== "foto" &&
+                                c.tipe_bukti !== "video" &&
+                                Boolean(c.code || c.kode),
+                            )
+                            .map((c) => String(c.code || c.kode));
+                          if (pendingNonMediaCodes.length === 0) return null;
+                          return (
+                            <button
+                              type="button"
+                              disabled={
+                                batchPassSopMut.isPending || updateSopMut.isPending
+                              }
+                              onClick={() =>
+                                batchPassSopMut.mutate(pendingNonMediaCodes)
+                              }
+                              className="brk-btn brk-btn-daun min-h-9 px-3 text-xs"
+                            >
+                              <CheckCircle2
+                                className="size-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {batchPassSopMut.isPending
+                                  ? "Meluluskan..."
+                                  : `Luluskan cepat ${pendingNonMediaCodes.length} butir non-foto`}
+                              </span>
+                            </button>
+                          );
+                        })()}
                       </div>
                       {gateErrors.length === 0 ? (
                         <StatusBadge value="terverifikasi" />
@@ -2083,6 +2270,147 @@ export default function CoordinatorItems({
         />
       ) : null}
 
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={`brk-btn ${listSubTab === "items" ? "brk-btn-primary" : "brk-btn-secondary"}`}
+          onClick={() => setListSubTab("items")}
+        >
+          <Package className="size-4" aria-hidden="true" />
+          <span>Daftar barang kurasi</span>
+        </button>
+        <button
+          type="button"
+          className={`brk-btn ${listSubTab === "discussions" ? "brk-btn-primary" : "brk-btn-secondary"}`}
+          onClick={() => setListSubTab("discussions")}
+        >
+          <MessageCircleQuestion className="size-4" aria-hidden="true" />
+          <span>Tanya jawab pembeli</span>
+        </button>
+      </div>
+
+      {listSubTab === "discussions" ? (
+        <ConsolePanel
+          icon={MessageCircleQuestion}
+          title="Diskusi & Tanya Jawab Barang"
+          description="Jawab pertanyaan calon pembeli mengenai kondisi fisik barang di toko Anda. Jawaban tampil publik di halaman produk."
+          action={
+            <label className="flex min-h-9 cursor-pointer items-center gap-2 text-xs font-semibold">
+              <input
+                type="checkbox"
+                checked={onlyUnansweredQna}
+                onChange={(e) => setOnlyUnansweredQna(e.target.checked)}
+                className="size-4"
+              />
+              <span>Belum dijawab saja</span>
+            </label>
+          }
+        >
+          {discussionsQuery.isLoading ? (
+            <LoadingSkeleton rows={3} />
+          ) : discussionsQuery.error ? (
+            <ErrorBanner
+              message={parseBarokahiinError(discussionsQuery.error).message}
+              onRetry={() => void discussionsQuery.refetch()}
+            />
+          ) : (() => {
+              const qnaItems = unwrapList(discussionsQuery.data).items;
+              if (qnaItems.length === 0) {
+                return (
+                  <EmptyState
+                    title="Belum ada pertanyaan pembeli"
+                    description="Pertanyaan dari calon pembeli pada halaman detail barang akan tampil di sini."
+                  />
+                );
+              }
+              return (
+                <div className="space-y-3">
+                  {qnaItems.map((q) => {
+                    const replyDraft = qnaReplies[q.uuid] ?? "";
+                    return (
+                      <article
+                        key={q.uuid}
+                        className="space-y-3 rounded-xl border p-4"
+                        style={{ borderColor: "var(--garis)" }}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="brk-num rounded-md px-2 py-0.5 text-xs font-bold" style={{ backgroundColor: "var(--indigo-muda)", color: "var(--indigo)" }}>
+                              {q.item?.kode_barang || "BARANG"}
+                            </span>
+                            <span className="text-sm font-bold">
+                              {q.item?.judul || "Barang Toko"}
+                            </span>
+                          </div>
+                          <span className="text-xs" style={{ color: "var(--muted-brk)" }}>
+                            {formatDateId(q.created_at)}
+                          </span>
+                        </div>
+                        <div className="rounded-lg border p-3 text-sm" style={{ backgroundColor: "var(--kertas)", borderColor: "var(--garis)" }}>
+                          <p className="text-xs font-bold">{q.sender_name}</p>
+                          <p className="mt-1">{q.pesan}</p>
+                        </div>
+                        {q.replies && q.replies.length > 0 && (
+                          <div className="space-y-2 pl-4">
+                            {q.replies.map((rep) => (
+                              <div
+                                key={rep.uuid}
+                                className="rounded-lg border p-2.5 text-xs"
+                                style={{
+                                  backgroundColor: "var(--daun-muda)",
+                                  borderColor: "var(--daun)",
+                                }}
+                              >
+                                <div className="flex items-center justify-between gap-2 font-bold">
+                                  <span>{rep.sender_name} (Koordinator ✓)</span>
+                                  <span>{formatDateId(rep.created_at)}</span>
+                                </div>
+                                <p className="mt-1">{rep.pesan}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <form
+                          className="flex flex-col gap-2 sm:flex-row"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (!replyDraft.trim()) return;
+                            replyDiscussionMut.mutate({
+                              uuid: q.uuid,
+                              pesan: replyDraft.trim(),
+                            });
+                          }}
+                        >
+                          <input
+                            className="brk-input min-h-10 flex-1 text-xs"
+                            value={replyDraft}
+                            onChange={(e) =>
+                              setQnaReplies((prev) => ({
+                                ...prev,
+                                [q.uuid]: e.target.value,
+                              }))
+                            }
+                            placeholder="Tulis jawaban kondisi barang untuk pembeli..."
+                          />
+                          <button
+                            type="submit"
+                            disabled={
+                              replyDiscussionMut.isPending || !replyDraft.trim()
+                            }
+                            className="brk-btn brk-btn-primary min-h-10 shrink-0 px-3 text-xs"
+                          >
+                            <Send className="size-3.5" aria-hidden="true" />
+                            <span>Balas</span>
+                          </button>
+                        </form>
+                      </article>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+        </ConsolePanel>
+      ) : (
       <ConsolePanel
         icon={Package}
         title="Daftar barang kurasi"
@@ -2311,6 +2639,15 @@ export default function CoordinatorItems({
                       </p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <GradeBadge grade={displayGrade} />
+                        <span
+                          className="brk-num rounded-md border px-2 py-0.5 text-xs font-semibold"
+                          style={{
+                            backgroundColor: "var(--kertas)",
+                            borderColor: "var(--garis)",
+                          }}
+                        >
+                          Stok: {item.stok_tersedia ?? item.stok_awal ?? 1}
+                        </span>
                         {(() => {
                           const rev = item.review ?? item.order?.review ?? null;
                           const score =
@@ -2422,6 +2759,7 @@ export default function CoordinatorItems({
 
         <Pager pagination={pagination} onChange={setPage} />
       </ConsolePanel>
+      )}
 
       {/* Item Detail Modal (accessible for all statuses) */}
       {detailItem &&

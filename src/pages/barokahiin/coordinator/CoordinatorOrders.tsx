@@ -373,9 +373,9 @@ export default function CoordinatorOrders() {
                         className="mt-3 space-y-1 border-t pt-3 text-sm"
                         style={{ borderColor: "var(--garis)" }}
                       >
-                        {order.items.map((it) => (
+                        {order.items.map((it, itemIdx) => (
                           <li
-                            key={it.uuid}
+                            key={it.uuid || `${order.uuid}-item-${itemIdx}`}
                             className="flex justify-between gap-2"
                           >
                             <span className="truncate">
@@ -969,9 +969,9 @@ export default function CoordinatorOrders() {
                         Barang dalam pesanan
                       </p>
                       <ul className="space-y-2.5 text-sm">
-                        {fullOrder.items.map((it) => (
+                        {fullOrder.items.map((it, fullIdx) => (
                           <li
-                            key={it.uuid}
+                            key={it.uuid || `${fullOrder.uuid}-detail-item-${fullIdx}`}
                             className="flex items-center justify-between gap-3"
                           >
                             <div className="flex min-w-0 items-center gap-2.5">
@@ -1259,6 +1259,29 @@ export default function CoordinatorOrders() {
       >
         <div className="space-y-3">
           <FieldWrapper id="ship-kurir" label="Nama kurir" required>
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {[
+                "JNE Reguler",
+                "J&T Express",
+                "SiCepat",
+                "AnterAja",
+                "Pos Indonesia",
+                "GoSend / Grab",
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setKurir(preset)}
+                  className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                    kurir === preset
+                      ? "border-[var(--indigo-btn)] bg-[var(--indigo-btn)] text-white"
+                      : "border-[var(--garis)] bg-[var(--kertas)] hover:border-[var(--indigo)]"
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
             <input
               id="ship-kurir"
               className="brk-input"
